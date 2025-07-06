@@ -1,0 +1,56 @@
+# PGW Project .gitignore
+# Author: Y.[2025]
+
+# Data files (large files that should not be tracked)
+*.nc
+*.nc4
+*.h5
+*.hdf5
+*.grib
+*.grib2
+
+# Temporary and intermediate files
+*.tmp
+*.temp
+*_timeseries.nc
+*_clim.nc
+*_delta.nc
+*_historical.nc
+
+# Working directories
+work/
+tmp/
+temp/
+scratch/
+
+# Log files
+*.log
+*.out
+*.err
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+
+# System files
+.DS_Store
+Thumbs.db
+*~
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Slurm job files
+*.slurm
+*.job
+
+# Backup files
+*.bak
+*.backup 
