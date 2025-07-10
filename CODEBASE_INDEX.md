@@ -46,8 +46,8 @@ This document provides a structured overview of the codebase for the project `cl
 ### PGW4ERA5/
 - **Purpose:** The PGW4ERA5 software package for pseudo-global-warming experiments.
 - **Key scripts:**
-  - `step_02_preproc_deltas.py` — Preprocessing of delta files (e.g., smoothing, regridding).
-  - `step_03_apply_to_era.py` — Application of deltas to ERA5 data.
+  - `regrid_deltas_to_era5.py` — Preprocessing of delta files (e.g., smoothing, regridding).
+  - `apply_pgw_to_era5.py` — Application of deltas to ERA5 data.
   - `settings.py` — Configuration for variable and file naming conventions.
   - `Documentations/` — In-depth technical documentation and CMOR variable requirements.
 

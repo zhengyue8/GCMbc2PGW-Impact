@@ -47,7 +47,7 @@ echo "Path to nco tools is now: $(which ncatted)"
 echo
 
 # Change to the project directory
-cd /HOME/zhengyue/EM_data/climate-scenario-replayer-pgw4era5-corrected-cmip6/02_calculate_deltas
+cd /HOME/zhengyue/EM_data/GCMbc2PGW-Impact/02_calculate_deltas
 
 # The main command to execute delta calculation
 echo "Starting delta calculation workflow..."
