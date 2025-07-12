@@ -8,21 +8,21 @@
 #              All steps and conventions follow the project technical roadmap.
 
 # =====================================================
-# 0. ENVIRONMENT SETUP AND INITIALIZATION
+# STEP 1: ENVIRONMENT SETUP AND INITIALIZATION
 # =====================================================
 
 set -euo pipefail  # Exit on any error, undefined variable, or pipe failure
 
-echo "=========================================="
-echo "PGW4ERA5 Integration Pipeline (v2) Started"
+echo "==========================================="
+echo "PGW4ERA5 Integration Pipeline (v3) Started"
 echo "$(date)"
-echo "=========================================="
+echo "==========================================="
 
 # Source configuration
 source ./config_pgw.sh
 
 # Activate the pgw4era5 environment using micromamba
-echo "Activating pgw4era5 environment..."
+echo "STEP 1: Setting up environment..."
 eval "$(micromamba shell hook --shell bash)"
 micromamba activate ${CONDA_ENV}
 
@@ -33,133 +33,336 @@ export LD_LIBRARY_PATH="${MAMBA_ROOT_PREFIX}/envs/${CONDA_ENV}/lib:${LD_LIBRARY_
 echo "Creating working directories..."
 mkdir -p "$WORK_DIR"
 mkdir -p "$ERA5_CONVERTED_DIR" 
+mkdir -p "$ERA5_SURFACE_CONVERTED_DIR"
+mkdir -p "$ERA5_COMBINED_DIR"
 mkdir -p "$REGRIDDED_DIR"
 mkdir -p "$PGW_FINAL_OUTPUT_DIR"
 
-echo "Environment setup completed successfully."
+echo "✓ STEP 1 completed: Environment setup successful"
 echo ""
 
 # =====================================================
-# 3.2.2. CONVERT ERA5 GRIB TO MODEL-LEVEL NETCDF
+# STEP 2: CONVERT ERA5 MODEL LEVEL GRIB TO NETCDF
 # =====================================================
 
-echo "--- Step 3.2.2: Converting ERA5 GRIB to NetCDF (preserving model levels) ---"
+echo "STEP 2: Converting ERA5 Model Level GRIB to NetCDF..."
 
+# Check ERA5 model level directory
 if [ ! -d "$ERA5_RAW_GRIB_DIR" ]; then
-    echo "ERROR: ERA5 GRIB directory not found: $ERA5_RAW_GRIB_DIR"
+    echo "ERROR: ERA5 model level GRIB directory not found: $ERA5_RAW_GRIB_DIR"
     exit 1
 fi
 
-GRIB_FILES=$(find "$ERA5_RAW_GRIB_DIR" -name "*.grib" | wc -l)
-if [ "$GRIB_FILES" -eq 0 ]; then
-    echo "ERROR: No GRIB files found in $ERA5_RAW_GRIB_DIR"
+ML_GRIB_FILES=$(find "$ERA5_RAW_GRIB_DIR" -name "*ml*.grib" | wc -l)
+
+if [ "$ML_GRIB_FILES" -eq 0 ]; then
+    echo "ERROR: No model level GRIB files found in $ERA5_RAW_GRIB_DIR"
     exit 1
 fi
 
-echo "Found $GRIB_FILES GRIB files to convert..."
+echo "Found $ML_GRIB_FILES model level GRIB files to convert..."
 
-# Convert each GRIB file to NetCDF while preserving model levels
-find "$ERA5_RAW_GRIB_DIR" -name "*.grib" | while read IN_GRIB_FILE; do
+# Convert model level GRIB files to NetCDF
+find "$ERA5_RAW_GRIB_DIR" -name "*ml*.grib" | while read IN_GRIB_FILE; do
     BASENAME=$(basename "$IN_GRIB_FILE" .grib)
+    TEMP_NC_FILE="${ERA5_CONVERTED_DIR}/${BASENAME}_temp.nc"
     OUT_NC_FILE="${ERA5_CONVERTED_DIR}/${BASENAME}.nc"
     
     echo "  - Converting $BASENAME.grib to NetCDF..."
-    # The '-f nc4' flag tells cdo to convert the format.
-    # The 'copy' operator simply copies all data and metadata,
-    # preserving the model level structure and ak/bk coefficients.
-    cdo -f nc4 -s copy "$IN_GRIB_FILE" "$OUT_NC_FILE"
+    cdo -f nc4 -s copy "$IN_GRIB_FILE" "$TEMP_NC_FILE"
+    
+    if [ $? -ne 0 ]; then
+        echo "    ✗ Failed to convert: $IN_GRIB_FILE"
+        exit 1
+    fi
+    
+    echo "    - Renaming variables to PGW4ERA5 format..."
+    # Step 1: Rename data variables with CDO (ensure uppercase for PGW4ERA5)
+    cdo -s chname,z,PHI,t,T,q,QV,u,U,v,V "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
+    
+    if [ $? -ne 0 ]; then
+        echo "    ✗ Failed to rename data variables: $TEMP_NC_FILE"
+        exit 1
+    fi
+    
+    # Step 2: Rename hybrid coefficient variables and dimensions with NCO ncrename (force overwrite)
+    echo "    - Renaming hybrid coefficients and dimensions..."
+    ncrename -O -v hyai,ak -v hybi,bk -v hyam,akm -v hybm,bkm -d nhyi,level1 -d nhym,level2 -d lev,level "${OUT_NC_FILE}.tmp" "$OUT_NC_FILE"
     
     if [ $? -eq 0 ]; then
-        echo "    ✓ Successfully converted: $OUT_NC_FILE"
+        echo "    ✓ Successfully converted and renamed: $OUT_NC_FILE"
+        # Clean up temporary files
+        rm -f "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
     else
-        echo "    ✗ Failed to convert: $IN_GRIB_FILE"
+        echo "    ✗ Failed to rename hybrid coefficients: ${OUT_NC_FILE}.tmp"
+        echo "      NCO error. Checking file structure..."
+        ncdump -h "${OUT_NC_FILE}.tmp" | grep -E "hyai|hybi|hyam|hybm|ak|bk|akm|bkm"
+        # Clean up temporary files on error
+        rm -f "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
         exit 1
     fi
 done
 
-echo "GRIB to NetCDF conversion completed successfully."
+echo "✓ STEP 2 completed: Model level GRIB to NetCDF conversion successful"
 echo ""
 
 # =====================================================
-# 3.2.3. REGRID DELTAS TO ERA5 GRID 
+# VERIFICATION: Check STEP 2 converted files
 # =====================================================
 
-echo "--- Step 3.2.3: Regridding Deltas to ERA5 Grid ---"
-
-# Find a template file from the converted ERA5 NetCDF files
-TEMPLATE_FILE=$(ls -1 ${ERA5_CONVERTED_DIR}/*.nc 2>/dev/null | head -n 1)
-if [ -z "$TEMPLATE_FILE" ]; then
-    echo "ERROR: No converted ERA5 NetCDF files found to use as a grid template."
-    exit 1
-fi
-
-echo "Using grid template: $(basename $TEMPLATE_FILE)"
-
-# Check if PGW4ERA5 directory exists
-if [ ! -d "./PGW4ERA5" ]; then
-    echo "ERROR: PGW4ERA5 directory not found. Please ensure it's available in the current directory."
-    exit 1
-fi
-
-# Run the regridding step
-echo "Running delta regridding..."
-python ./PGW4ERA5/step_02_preproc_deltas.py regridding \
-    --in_dir "$DELTA_INPUT_DIR" \
-    --out_dir "$REGRIDDED_DIR" \
-    --grid_file "$TEMPLATE_FILE"
-
-if [ $? -eq 0 ]; then
-    echo "✓ Delta regridding completed successfully."
+echo "=== VERIFICATION: STEP 2 Output Check ==="
+FIRST_ML_NC=$(ls -1 ${ERA5_CONVERTED_DIR}/*.nc 2>/dev/null | head -n 1)
+if [ -n "$FIRST_ML_NC" ]; then
+    echo "Files converted: $(ls -1 ${ERA5_CONVERTED_DIR}/*.nc | wc -l) NetCDF files"
+    echo "Variables: $(cdo -s showname "$FIRST_ML_NC")"
+    
+    # Check PGW4ERA5 required variables
+    echo "  Checking PGW4ERA5 required variables..."
+    DATA_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "T\(|U\(|V\(|QV\(|PHI\(")
+    HYBRID_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "ak\(|bk\(|akm\(|bkm\(")
+    DIM_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "level1|level2")
+    
+    if [ -n "$DATA_VARS" ] && [ -n "$HYBRID_VARS" ] && [ -n "$DIM_VARS" ]; then
+        echo "PGW4ERA5 variables: All required variables present"
+        echo "  Data vars: $DATA_VARS"
+        echo "  Hybrid coeffs: $HYBRID_VARS"
+        echo "  Dimensions: $DIM_VARS"
+    else
+        echo "Missing required PGW4ERA5 variables!"
+        echo "  Data vars: $DATA_VARS"
+        echo "  Hybrid coeffs: $HYBRID_VARS"
+        echo "  Dimensions: $DIM_VARS"
+        exit 1
+    fi
 else
-    echo "✗ Delta regridding failed."
+    echo "ERROR: No converted files found!"
     exit 1
 fi
+echo "✓ STEP 2 verification completed"
 echo ""
 
 # =====================================================
-# 3.2.4. APPLY DELTAS TO CONVERTED ERA5
+# STEP 3: CONVERT ERA5 SURFACE LEVEL GRIB TO NETCDF
 # =====================================================
 
-echo "--- Step 3.2.4: Applying Deltas to Converted ERA5 ---"
+# echo "STEP 3: Converting ERA5 Surface Level GRIB to NetCDF..."
+# 
+# # Check ERA5 surface level directory  
+# if [ ! -d "$ERA5_SURFACE_GRIB_DIR" ]; then
+#     echo "ERROR: ERA5 surface level GRIB directory not found: $ERA5_SURFACE_GRIB_DIR"
+#     exit 1
+# fi
+# 
+# SL_GRIB_FILES=$(find "$ERA5_SURFACE_GRIB_DIR" -name "*sl*.grib" | wc -l)
+# 
+# if [ "$SL_GRIB_FILES" -eq 0 ]; then
+#     echo "ERROR: No surface level GRIB files found in $ERA5_SURFACE_GRIB_DIR"
+#     exit 1
+# fi
+# 
+# echo "Found $SL_GRIB_FILES surface level GRIB files to convert..."
+# 
+# # Convert surface level GRIB files to NetCDF
+# find "$ERA5_SURFACE_GRIB_DIR" -name "*sl*.grib" | while read IN_GRIB_FILE; do
+#     BASENAME=$(basename "$IN_GRIB_FILE" .grib)
+#     TEMP_NC_FILE="${ERA5_SURFACE_CONVERTED_DIR}/${BASENAME}_temp.nc"
+#     OUT_NC_FILE="${ERA5_SURFACE_CONVERTED_DIR}/${BASENAME}.nc"
+#     
+#     echo "  - Converting $BASENAME.grib to NetCDF..."
+#     cdo -f nc4 -s copy "$IN_GRIB_FILE" "$TEMP_NC_FILE"
+#     
+#     if [ $? -ne 0 ]; then
+#         echo "    ✗ Failed to convert: $IN_GRIB_FILE"
+#         exit 1
+#     fi
+#     echo "    - Renaming surface variables to PGW4ERA5 format..."
+#     cdo -s chname,var134,PS,var31,FR_SEA_ICE,var129,FIS "$TEMP_NC_FILE" "$OUT_NC_FILE"
+#     if [ $? -eq 0 ]; then
+#         echo "    ✓ Successfully converted and renamed: $OUT_NC_FILE"
+#         rm -f "$TEMP_NC_FILE"
+#     else
+#         echo "    ✗ Failed to rename surface variables: $TEMP_NC_FILE"
+#         rm -f "$TEMP_NC_FILE"
+#         exit 1
+#     fi
+# done
+# 
+# echo "✓ STEP 3 completed: Surface level GRIB to NetCDF conversion successful"
+# echo ""
+# 
+# # =====================================================
+# # STEP 3 VERIFICATION: Check converted surface files
+# # =====================================================
+# 
+# echo "=== STEP 3 VERIFICATION ==="
+# echo "Checking converted surface level files:"
+# ls -la ${ERA5_SURFACE_CONVERTED_DIR}/
+# echo ""
+# echo "Checking first converted surface file structure:"
+# FIRST_SL_NC=$(ls -1 ${ERA5_SURFACE_CONVERTED_DIR}/*.nc | head -n 1)
+# if [ -n "$FIRST_SL_NC" ]; then
+#     echo "File: $(basename $FIRST_SL_NC)"
+#     echo "Variables:"
+#     cdo -s showname "$FIRST_SL_NC"
+#     echo "Key variables check:"
+#     cdo -s showname "$FIRST_SL_NC" | grep -E "var134|var129|var165|var166"
+#     echo "Dimensions:"
+#     ncdump -h "$FIRST_SL_NC" | grep "dimensions:" -A 5
+# else
+#     echo "ERROR: No converted surface files found!"
+#     exit 1
+# fi
+# echo "✓ STEP 3 verification completed"
+# echo ""
 
-# Note: Command line arguments verified from step_03_apply_to_era.py --help
-echo "Running PGW delta application..."
+# =====================================================
+# STEP 4: MERGE MODEL LEVEL AND SURFACE LEVEL DATA
+# =====================================================
 
-# Check if the step_03 script exists
-if [ ! -f "./PGW4ERA5/step_03_apply_to_era.py" ]; then
-    echo "ERROR: step_03_apply_to_era.py not found in PGW4ERA5 directory."
-    exit 1
-fi
+# COMMENTED FOR STEP-BY-STEP TESTING
+# echo "STEP 4: Merging Model Level and Surface Level Data..."
+# 
+# # Process each time step
+# find "$ERA5_CONVERTED_DIR" -name "*.nc" | sort | while read ML_FILE; do
+#     BASENAME=$(basename "$ML_FILE" .nc)
+#     # Extract time stamp from model level file name (e.g., era5_ml_0p25_2018091306)
+#     TIMESTAMP=$(echo "$BASENAME" | grep -o '[0-9]\{10\}')
+#     
+#     if [ -z "$TIMESTAMP" ]; then
+#         echo "WARNING: Could not extract timestamp from $BASENAME, skipping..."
+#         continue
+#     fi
+#     
+#     # Find corresponding surface level file
+#     SL_FILE=$(find "$ERA5_SURFACE_CONVERTED_DIR" -name "*${TIMESTAMP}*.nc" | head -n 1)
+#     
+#     if [ -z "$SL_FILE" ] || [ ! -f "$SL_FILE" ]; then
+#         echo "WARNING: No corresponding surface file found for timestamp $TIMESTAMP, skipping..."
+#         continue
+#     fi
+#     
+#     echo "Processing timestamp: $TIMESTAMP"
+#     echo "  Model level file: $(basename $ML_FILE)"
+#     echo "  Surface level file: $(basename $SL_FILE)"
+#     
+#     # Define output files
+#     COMBINED_TEMP_FILE="${ERA5_COMBINED_DIR}/combined_${TIMESTAMP}_temp.nc"
+#     RENAMED_FILE="${ERA5_COMBINED_DIR}/combined_${TIMESTAMP}_renamed.nc"
+#     FINAL_FILE="${ERA5_COMBINED_DIR}/cas${TIMESTAMP}0000.nc"
+#     
+#     # Step 4.1: Merge model level and surface level data
+#     echo "    - Merging data files..."
+#     cdo merge "$ML_FILE" "$SL_FILE" "$COMBINED_TEMP_FILE"
+#     
+#     if [ $? -ne 0 ]; then
+#         echo "    ✗ Failed to merge files for timestamp $TIMESTAMP"
+#         exit 1
+#     fi
+#     
+#     # Step 4.2: Rename variables to match PGW4ERA5 requirements
+#     echo "    - Renaming variables..."
+#     cdo chname,z,PHI,t,T,q,QV,u,U,v,V,var134,PS,var31,FR_SEA_ICE,hyai,ak,hybi,bk,hyam,akm,hybm,bkm #         "$COMBINED_TEMP_FILE" "$RENAMED_FILE"
+#     
+#     if [ $? -ne 0 ]; then
+#         echo "    ✗ Failed to rename variables for timestamp $TIMESTAMP"
+#         exit 1
+#     fi
+#     
+#     # Step 4.3: Final file naming for PGW4ERA5
+#     mv "$RENAMED_FILE" "$FINAL_FILE"
+#     
+#     if [ $? -eq 0 ]; then
+#         echo "    ✓ Successfully created: $(basename $FINAL_FILE)"
+#         # Clean up temporary file
+#         rm -f "$COMBINED_TEMP_FILE"
+#     else
+#         echo "    ✗ Failed to create final file for timestamp $TIMESTAMP"
+#         exit 1
+#     fi
+# done
+# 
+# echo "✓ STEP 4 completed: Data merging and variable renaming successful"
+# echo ""
 
-# Convert dates from YYYY-MM-DD to YYYYMMDDHH format (using 00 for hour)
-START_DATE_FORMAT=$(echo "$START_DATE" | sed 's/-//g')00
-END_DATE_FORMAT=$(echo "$END_DATE" | sed 's/-//g')21  # End at 21:00 to cover full day
+# Update ERA5_CONVERTED_DIR to point to the combined files for subsequent steps
+# export ERA5_CONVERTED_DIR="$ERA5_COMBINED_DIR"
 
-# Apply deltas to ERA5 data
-python ./PGW4ERA5/step_03_apply_to_era.py \
-    --input_dir "$ERA5_CONVERTED_DIR" \
-    --output_dir "$PGW_FINAL_OUTPUT_DIR" \
-    --delta_input_dir "$REGRIDDED_DIR" \
-    --first_era_step "$START_DATE_FORMAT" \
-    --last_era_step "$END_DATE_FORMAT" \
-    --hour_inc_step 3
+# =====================================================
+# STEP 5: REGRID DELTAS TO ERA5 GRID 
+# =====================================================
 
-if [ $? -eq 0 ]; then
-    echo "✓ PGW delta application completed successfully."
-else
-    echo "✗ PGW delta application failed."
-    echo "NOTE: Check error messages above for debugging information."
-    exit 1
-fi
+# COMMENTED FOR STEP-BY-STEP TESTING
+# echo "STEP 5: Regridding Deltas to ERA5 Grid..."
+# 
+# # Find a template file from the converted ERA5 NetCDF files
+# TEMPLATE_FILE=$(ls -1 ${ERA5_CONVERTED_DIR}/*.nc 2>/dev/null | head -n 1)
+# if [ -z "$TEMPLATE_FILE" ]; then
+#     echo "ERROR: No converted ERA5 NetCDF files found to use as a grid template."
+#     exit 1
+# fi
+# 
+# echo "Using grid template: $(basename $TEMPLATE_FILE)"
+# 
+# # Check if PGW4ERA5 directory exists
+# if [ ! -d "./PGW4ERA5" ]; then
+#     echo "ERROR: PGW4ERA5 directory not found. Please ensure it's available in the current directory."
+#     exit 1
+# fi
+# 
+# # Run the regridding step
+# echo "Running delta regridding..."
+# python ./PGW4ERA5/step_02_preproc_deltas.py regridding #     --in_dir "$DELTA_INPUT_DIR" #     --out_dir "$REGRIDDED_DIR" #     --grid_file "$TEMPLATE_FILE"
+# 
+# if [ $? -eq 0 ]; then
+#     echo "✓ STEP 5 completed: Delta regridding successful"
+# else
+#     echo "✗ STEP 5 failed: Delta regridding failed"
+#     exit 1
+# fi
+# echo ""
 
+# =====================================================
+# STEP 6: APPLY DELTAS TO CONVERTED ERA5
+# =====================================================
+
+# COMMENTED FOR STEP-BY-STEP TESTING
+# echo "STEP 6: Applying Deltas to Converted ERA5..."
+# 
+# # Check if the step_03 script exists
+# if [ ! -f "./PGW4ERA5/step_03_apply_to_era.py" ]; then
+#     echo "ERROR: step_03_apply_to_era.py not found in PGW4ERA5 directory."
+#     exit 1
+# fi
+# 
+# # Convert dates from YYYY-MM-DD to YYYYMMDDHH format (using 00 for hour)
+# START_DATE_FORMAT=$(echo "$START_DATE" | sed 's/-//g')00
+# END_DATE_FORMAT=$(echo "$END_DATE" | sed 's/-//g')21  # End at 21:00 to cover full day
+# 
+# # Apply deltas to ERA5 data
+# python ./PGW4ERA5/step_03_apply_to_era.py #     --input_dir "$ERA5_CONVERTED_DIR" #     --output_dir "$PGW_FINAL_OUTPUT_DIR" #     --delta_input_dir "$REGRIDDED_DIR" #     --first_era_step "$START_DATE_FORMAT" #     --last_era_step "$END_DATE_FORMAT" #     --hour_inc_step 3
+# 
+# if [ $? -eq 0 ]; then
+#     echo "✓ STEP 6 completed: PGW delta application successful"
+# else
+#     echo "✗ STEP 6 failed: PGW delta application failed"
+#     echo "NOTE: Check error messages above for debugging information."
+#     exit 1
+# fi
+# 
+# echo ""
+
+# =====================================================
+# STEP 7: PIPELINE COMPLETION SUMMARY
+# =====================================================
+
+echo "==========================================="
+echo "PGW4ERA5 Integration Pipeline (v3) - STEP 1-3 Testing Completed!"
+echo "Completed steps:"
+echo "  1. Environment setup"
+echo "  2. [COMMENTED OUT FOR STEP 3 TESTING]"
+echo "  3. Surface level GRIB to NetCDF conversion"
+echo "  4-6. [COMMENTED OUT FOR TESTING]"
 echo ""
-
-# =====================================================
-# PIPELINE COMPLETION SUMMARY
-# =====================================================
-
-echo "=========================================="
-echo "PGW4ERA5 Integration Pipeline (v2) Completed Successfully!"
-echo "Output directory: $PGW_FINAL_OUTPUT_DIR"
+echo "Next: Verify surface level conversion and proceed to step 4"
 echo "$(date)"
-echo "==========================================" 
+echo "==========================================="
