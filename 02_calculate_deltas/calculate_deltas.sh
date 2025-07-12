@@ -37,8 +37,8 @@ INPUT_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/01_data_raw/GCMbc_raw_data/ss
 INPUT_LND_DIR_HIST="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/01_data_raw/GCMbc_raw_data/historical"
 INPUT_LND_DIR_SSP585="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/01_data_raw/GCMbc_raw_data/ssp585"
 
-WORK_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/02_calculate_deltas/work"
-FINAL_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/PGW4ERA5/data"
+INTERMEDIATE_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/02_calculate_deltas/intermediate"
+FINAL_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/02_calculate_deltas/deltas_raw"
 
 # Time periods for climatology calculation
 # Updated to match actual data availability: hist 1979-2014, ssp585 2015-2099
@@ -56,7 +56,7 @@ LND_DELTA_VARS="tas tsl"
 HIST_VARS="ps"
 
 # Create working and output directories if not exist
-mkdir -p "$WORK_DIR"
+mkdir -p "$INTERMEDIATE_DIR"
 mkdir -p "$FINAL_DIR"
 
 # =============================
@@ -74,17 +74,17 @@ mkdir -p "$FINAL_DIR"
 echo "[Step 2.1] Merging atmospheric files..."
 
 # Historical atmospheric files
-if [ ! -f "${WORK_DIR}/hist_atm_timeseries.nc" ]; then
+if [ ! -f "${INTERMEDIATE_DIR}/hist_atm_timeseries.nc" ]; then
     echo "  Merging historical atmospheric files (atm_hist_*.nc4)..."
-    cdo -b F32 -s mergetime "${INPUT_DIR}/atm_hist_*.nc4" "${WORK_DIR}/hist_atm_timeseries.nc"
+    cdo -b F32 -s mergetime "${INPUT_DIR}/atm_hist_*.nc4" "${INTERMEDIATE_DIR}/hist_atm_timeseries.nc"
 else
     echo "  hist_atm_timeseries.nc already exists, skipping merge."
 fi
 
 # Future atmospheric files
-if [ ! -f "${WORK_DIR}/ssp585_atm_timeseries.nc" ]; then
+if [ ! -f "${INTERMEDIATE_DIR}/ssp585_atm_timeseries.nc" ]; then
     echo "  Merging future atmospheric files (atm_ssp585_*.nc4)..."
-    cdo -b F32 -s mergetime "${INPUT_DIR}/atm_ssp585_*.nc4" "${WORK_DIR}/ssp585_atm_timeseries.nc"
+    cdo -b F32 -s mergetime "${INPUT_DIR}/atm_ssp585_*.nc4" "${INTERMEDIATE_DIR}/ssp585_atm_timeseries.nc"
 else
     echo "  ssp585_atm_timeseries.nc already exists, skipping merge."
 fi
@@ -92,17 +92,17 @@ fi
 echo "[Step 2.2] Merging land files..."
 
 # Historical land files
-if [ ! -f "${WORK_DIR}/hist_lnd_timeseries.nc" ]; then
+if [ ! -f "${INTERMEDIATE_DIR}/hist_lnd_timeseries.nc" ]; then
     echo "  Merging historical land files (lnd.historical.*.nc)..."
-    cdo -b F32 -s mergetime "${INPUT_DIR}/lnd.historical.*.nc" "${WORK_DIR}/hist_lnd_timeseries.nc"
+    cdo -b F32 -s mergetime "${INPUT_DIR}/lnd.historical.*.nc" "${INTERMEDIATE_DIR}/hist_lnd_timeseries.nc"
 else
     echo "  hist_lnd_timeseries.nc already exists, skipping merge."
 fi
 
 # Future land files
-if [ ! -f "${WORK_DIR}/ssp585_lnd_timeseries.nc" ]; then
+if [ ! -f "${INTERMEDIATE_DIR}/ssp585_lnd_timeseries.nc" ]; then
     echo "  Merging future land files (lnd.ssp585.*.nc)..."
-    cdo -b F32 -s mergetime "${INPUT_DIR}/lnd.ssp585.*.nc" "${WORK_DIR}/ssp585_lnd_timeseries.nc"
+    cdo -b F32 -s mergetime "${INPUT_DIR}/lnd.ssp585.*.nc" "${INTERMEDIATE_DIR}/ssp585_lnd_timeseries.nc"
 else
     echo "  ssp585_lnd_timeseries.nc already exists, skipping merge."
 fi
@@ -111,8 +111,8 @@ echo "[Step 2] Merging complete."
 
 # Read-only protection
 for file in hist_atm_timeseries.nc ssp585_atm_timeseries.nc hist_lnd_timeseries.nc ssp585_lnd_timeseries.nc; do
-    if [ -f "${WORK_DIR}/${file}" ]; then
-        chmod a-w "${WORK_DIR}/${file}"
+    if [ -f "${INTERMEDIATE_DIR}/${file}" ]; then
+        chmod a-w "${INTERMEDIATE_DIR}/${file}"
         echo "${file} set to read-only."
     fi
 done
@@ -123,24 +123,24 @@ done
 
 echo "[Step 3.1] Calculating historical climatologies for atmospheric variables..."
 for VAR in $ATM_DELTA_VARS $HIST_VARS; do
-    OUTFILE="${WORK_DIR}/${VAR}_hist_clim.nc"
+    OUTFILE="${INTERMEDIATE_DIR}/${VAR}_hist_clim.nc"
     if [ -s "$OUTFILE" ]; then
         echo "  $OUTFILE already exists and is nonzero, skipping."
         continue
     fi
     echo "  Calculating historical climatology for atmospheric variable $VAR..."
-    cdo -s ymonmean -seldate,$HIST_PERIOD -selvar,$VAR "${WORK_DIR}/hist_atm_timeseries.nc" "$OUTFILE"
+    cdo -s ymonmean -seldate,$HIST_PERIOD -selvar,$VAR "${INTERMEDIATE_DIR}/hist_atm_timeseries.nc" "$OUTFILE"
 done
 
 echo "[Step 3.2] Calculating historical climatologies for land/surface variables..."
 for VAR in $LND_DELTA_VARS; do
-    OUTFILE="${WORK_DIR}/${VAR}_hist_clim.nc"
+    OUTFILE="${INTERMEDIATE_DIR}/${VAR}_hist_clim.nc"
     if [ -s "$OUTFILE" ]; then
         echo "  $OUTFILE already exists and is nonzero, skipping."
         continue
     fi
     echo "  Calculating historical climatology for land variable $VAR..."
-    cdo -s ymonmean -seldate,$HIST_PERIOD -selvar,$VAR "${WORK_DIR}/hist_lnd_timeseries.nc" "$OUTFILE"
+    cdo -s ymonmean -seldate,$HIST_PERIOD -selvar,$VAR "${INTERMEDIATE_DIR}/hist_lnd_timeseries.nc" "$OUTFILE"
 done
 
 echo "[Step 3] Historical climatologies complete."
@@ -151,24 +151,24 @@ echo "[Step 3] Historical climatologies complete."
 
 echo "[Step 4.1] Calculating future climatologies for atmospheric variables..."
 for VAR in $ATM_DELTA_VARS; do
-    OUTFILE="${WORK_DIR}/${VAR}_scen_clim.nc"
+    OUTFILE="${INTERMEDIATE_DIR}/${VAR}_scen_clim.nc"
     if [ -s "$OUTFILE" ]; then
         echo "  $OUTFILE already exists and is nonzero, skipping."
         continue
     fi
     echo "  Calculating future climatology for atmospheric variable $VAR..."
-    cdo -s ymonmean -seldate,$SCEN_PERIOD -selvar,$VAR "${WORK_DIR}/ssp585_atm_timeseries.nc" "$OUTFILE"
+    cdo -s ymonmean -seldate,$SCEN_PERIOD -selvar,$VAR "${INTERMEDIATE_DIR}/ssp585_atm_timeseries.nc" "$OUTFILE"
 done
 
 echo "[Step 4.2] Calculating future climatologies for land/surface variables..."
 for VAR in $LND_DELTA_VARS; do
-    OUTFILE="${WORK_DIR}/${VAR}_scen_clim.nc"
+    OUTFILE="${INTERMEDIATE_DIR}/${VAR}_scen_clim.nc"
     if [ -s "$OUTFILE" ]; then
         echo "  $OUTFILE already exists and is nonzero, skipping."
         continue
     fi
     echo "  Calculating future climatology for land variable $VAR..."
-    cdo -s ymonmean -seldate,$SCEN_PERIOD -selvar,$VAR "${WORK_DIR}/ssp585_lnd_timeseries.nc" "$OUTFILE"
+    cdo -s ymonmean -seldate,$SCEN_PERIOD -selvar,$VAR "${INTERMEDIATE_DIR}/ssp585_lnd_timeseries.nc" "$OUTFILE"
 done
 
 echo "[Step 4] Future climatologies complete."
@@ -185,7 +185,7 @@ for VAR in $ATM_DELTA_VARS; do
         continue
     fi
     echo "  Calculating delta for atmospheric variable $VAR..."
-    cdo -s sub "${WORK_DIR}/${VAR}_scen_clim.nc" "${WORK_DIR}/${VAR}_hist_clim.nc" "$DELTA_FILE"
+    cdo -s sub "${INTERMEDIATE_DIR}/${VAR}_scen_clim.nc" "${INTERMEDIATE_DIR}/${VAR}_hist_clim.nc" "$DELTA_FILE"
 done
 
 echo "[Step 5.2] Calculating delta files for land/surface variables..."
@@ -195,7 +195,7 @@ if [ -s "$TAS_DELTA_FILE" ]; then
     echo "  $TAS_DELTA_FILE already exists and is nonzero, skipping."
 else
     echo "  Calculating delta for land variable tas..."
-    cdo -s sub "${WORK_DIR}/tas_scen_clim.nc" "${WORK_DIR}/tas_hist_clim.nc" "$TAS_DELTA_FILE"
+    cdo -s sub "${INTERMEDIATE_DIR}/tas_scen_clim.nc" "${INTERMEDIATE_DIR}/tas_hist_clim.nc" "$TAS_DELTA_FILE"
 fi
 
 echo "[Step 5.3] Deriving ts from tsl (top soil layer)..."
@@ -204,16 +204,16 @@ if [ -s "$TS_DELTA_FILE" ]; then
     echo "  $TS_DELTA_FILE already exists and is nonzero, skipping."
 else
     # Step 5.3.1 - Calculate tsl delta
-    TSL_DELTA_FULL="${WORK_DIR}/tsl_delta_full.nc"
+    TSL_DELTA_FULL="${INTERMEDIATE_DIR}/tsl_delta_full.nc"
     if [ ! -s "$TSL_DELTA_FULL" ]; then
         echo "  Step 5.3.1 - Calculating tsl delta..."
-        cdo -s sub "${WORK_DIR}/tsl_scen_clim.nc" "${WORK_DIR}/tsl_hist_clim.nc" "$TSL_DELTA_FULL"
+        cdo -s sub "${INTERMEDIATE_DIR}/tsl_scen_clim.nc" "${INTERMEDIATE_DIR}/tsl_hist_clim.nc" "$TSL_DELTA_FULL"
     else
         echo "  $TSL_DELTA_FULL already exists, skipping calculation."
     fi
 
     # Step 5.3.2 - Extract top soil layer
-    TSL_TOP_LAYER="${WORK_DIR}/tsl_top_layer_delta.nc"
+    TSL_TOP_LAYER="${INTERMEDIATE_DIR}/tsl_top_layer_delta.nc"
     if [ ! -s "$TSL_TOP_LAYER" ]; then
         echo "  Step 5.3.2 - Extracting top soil layer..."
         cdo -s -sellevidx,1 "$TSL_DELTA_FULL" "$TSL_TOP_LAYER"
@@ -236,7 +236,7 @@ else
         echo "  Extracting surface layer from hur_delta.nc to create hurs_delta.nc..."
         # Extract the surface level (100000 Pa = 1000 hPa) for surface relative humidity
         # Create temporary file and then try to remove singleton dimension
-        TEMP_HURS="${WORK_DIR}/temp_hurs_extract.nc"
+        TEMP_HURS="${INTERMEDIATE_DIR}/temp_hurs_extract.nc"
         cdo -s -sellevel,100000 -chname,hur,hurs "$HUR_DELTA_FILE" "$TEMP_HURS"
         
         # Try to use ncks to create 2D version, otherwise keep 4D (single level)
@@ -267,9 +267,9 @@ echo "[Step 5] Delta files complete."
 echo "[Step 6] Preparing historical surface pressure file..."
 if [ -f "${FINAL_DIR}/ps_historical.nc" ]; then
     echo "[Step 6] ps_historical.nc already exists in final directory, skipping."
-elif [ -f "${WORK_DIR}/ps_hist_clim.nc" ]; then
+elif [ -f "${INTERMEDIATE_DIR}/ps_hist_clim.nc" ]; then
     echo "[Step 6] Moving ps_hist_clim.nc to ps_historical.nc..."
-    mv "${WORK_DIR}/ps_hist_clim.nc" "${FINAL_DIR}/ps_historical.nc"
+    mv "${INTERMEDIATE_DIR}/ps_hist_clim.nc" "${FINAL_DIR}/ps_historical.nc"
     echo "[Step 6] ps_historical.nc ready."
 else
     echo "[Step 6] ps_hist_clim.nc not found in work directory - likely already processed."
