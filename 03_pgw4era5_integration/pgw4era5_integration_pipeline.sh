@@ -45,128 +45,28 @@ echo ""
 # STEP 2: CONVERT ERA5 MODEL LEVEL GRIB TO NETCDF
 # =====================================================
 
-echo "STEP 2: Converting ERA5 Model Level GRIB to NetCDF..."
-
-# Check ERA5 model level directory
-if [ ! -d "$ERA5_RAW_GRIB_DIR" ]; then
-    echo "ERROR: ERA5 model level GRIB directory not found: $ERA5_RAW_GRIB_DIR"
-    exit 1
-fi
-
-ML_GRIB_FILES=$(find "$ERA5_RAW_GRIB_DIR" -name "*ml*.grib" | wc -l)
-
-if [ "$ML_GRIB_FILES" -eq 0 ]; then
-    echo "ERROR: No model level GRIB files found in $ERA5_RAW_GRIB_DIR"
-    exit 1
-fi
-
-echo "Found $ML_GRIB_FILES model level GRIB files to convert..."
-
-# Convert model level GRIB files to NetCDF
-find "$ERA5_RAW_GRIB_DIR" -name "*ml*.grib" | while read IN_GRIB_FILE; do
-    BASENAME=$(basename "$IN_GRIB_FILE" .grib)
-    TEMP_NC_FILE="${ERA5_CONVERTED_DIR}/${BASENAME}_temp.nc"
-    OUT_NC_FILE="${ERA5_CONVERTED_DIR}/${BASENAME}.nc"
-    
-    echo "  - Converting $BASENAME.grib to NetCDF..."
-    cdo -f nc4 -s copy "$IN_GRIB_FILE" "$TEMP_NC_FILE"
-    
-    if [ $? -ne 0 ]; then
-        echo "    ✗ Failed to convert: $IN_GRIB_FILE"
-        exit 1
-    fi
-    
-    echo "    - Renaming variables to PGW4ERA5 format..."
-    # Step 1: Rename data variables with CDO (ensure uppercase for PGW4ERA5)
-    cdo -s chname,z,PHI,t,T,q,QV,u,U,v,V "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
-    
-    if [ $? -ne 0 ]; then
-        echo "    ✗ Failed to rename data variables: $TEMP_NC_FILE"
-        exit 1
-    fi
-    
-    # Step 2: Rename hybrid coefficient variables and dimensions with NCO ncrename (force overwrite)
-    echo "    - Renaming hybrid coefficients and dimensions..."
-    ncrename -O -v hyai,ak -v hybi,bk -v hyam,akm -v hybm,bkm -d nhyi,level1 -d nhym,level2 -d lev,level "${OUT_NC_FILE}.tmp" "$OUT_NC_FILE"
-    
-    if [ $? -eq 0 ]; then
-        echo "    ✓ Successfully converted and renamed: $OUT_NC_FILE"
-        # Clean up temporary files
-        rm -f "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
-    else
-        echo "    ✗ Failed to rename hybrid coefficients: ${OUT_NC_FILE}.tmp"
-        echo "      NCO error. Checking file structure..."
-        ncdump -h "${OUT_NC_FILE}.tmp" | grep -E "hyai|hybi|hyam|hybm|ak|bk|akm|bkm"
-        # Clean up temporary files on error
-        rm -f "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
-        exit 1
-    fi
-done
-
-echo "✓ STEP 2 completed: Model level GRIB to NetCDF conversion successful"
-echo ""
-
-# =====================================================
-# VERIFICATION: Check STEP 2 converted files
-# =====================================================
-
-echo "=== VERIFICATION: STEP 2 Output Check ==="
-FIRST_ML_NC=$(ls -1 ${ERA5_CONVERTED_DIR}/*.nc 2>/dev/null | head -n 1)
-if [ -n "$FIRST_ML_NC" ]; then
-    echo "Files converted: $(ls -1 ${ERA5_CONVERTED_DIR}/*.nc | wc -l) NetCDF files"
-    echo "Variables: $(cdo -s showname "$FIRST_ML_NC")"
-    
-    # Check PGW4ERA5 required variables
-    echo "  Checking PGW4ERA5 required variables..."
-    DATA_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "T\(|U\(|V\(|QV\(|PHI\(")
-    HYBRID_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "ak\(|bk\(|akm\(|bkm\(")
-    DIM_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "level1|level2")
-    
-    if [ -n "$DATA_VARS" ] && [ -n "$HYBRID_VARS" ] && [ -n "$DIM_VARS" ]; then
-        echo "PGW4ERA5 variables: All required variables present"
-        echo "  Data vars: $DATA_VARS"
-        echo "  Hybrid coeffs: $HYBRID_VARS"
-        echo "  Dimensions: $DIM_VARS"
-    else
-        echo "Missing required PGW4ERA5 variables!"
-        echo "  Data vars: $DATA_VARS"
-        echo "  Hybrid coeffs: $HYBRID_VARS"
-        echo "  Dimensions: $DIM_VARS"
-        exit 1
-    fi
-else
-    echo "ERROR: No converted files found!"
-    exit 1
-fi
-echo "✓ STEP 2 verification completed"
-echo ""
-
-# =====================================================
-# STEP 3: CONVERT ERA5 SURFACE LEVEL GRIB TO NETCDF
-# =====================================================
-
-# echo "STEP 3: Converting ERA5 Surface Level GRIB to NetCDF..."
+# echo "STEP 2: Converting ERA5 Model Level GRIB to NetCDF..."
 # 
-# # Check ERA5 surface level directory  
-# if [ ! -d "$ERA5_SURFACE_GRIB_DIR" ]; then
-#     echo "ERROR: ERA5 surface level GRIB directory not found: $ERA5_SURFACE_GRIB_DIR"
+# # Check ERA5 model level directory
+# if [ ! -d "$ERA5_RAW_GRIB_DIR" ]; then
+#     echo "ERROR: ERA5 model level GRIB directory not found: $ERA5_RAW_GRIB_DIR"
 #     exit 1
 # fi
 # 
-# SL_GRIB_FILES=$(find "$ERA5_SURFACE_GRIB_DIR" -name "*sl*.grib" | wc -l)
+# ML_GRIB_FILES=$(find "$ERA5_RAW_GRIB_DIR" -name "*ml*.grib" | wc -l)
 # 
-# if [ "$SL_GRIB_FILES" -eq 0 ]; then
-#     echo "ERROR: No surface level GRIB files found in $ERA5_SURFACE_GRIB_DIR"
+# if [ "$ML_GRIB_FILES" -eq 0 ]; then
+#     echo "ERROR: No model level GRIB files found in $ERA5_RAW_GRIB_DIR"
 #     exit 1
 # fi
 # 
-# echo "Found $SL_GRIB_FILES surface level GRIB files to convert..."
+# echo "Found $ML_GRIB_FILES model level GRIB files to convert..."
 # 
-# # Convert surface level GRIB files to NetCDF
-# find "$ERA5_SURFACE_GRIB_DIR" -name "*sl*.grib" | while read IN_GRIB_FILE; do
+# # Convert model level GRIB files to NetCDF
+# find "$ERA5_RAW_GRIB_DIR" -name "*ml*.grib" | while read IN_GRIB_FILE; do
 #     BASENAME=$(basename "$IN_GRIB_FILE" .grib)
-#     TEMP_NC_FILE="${ERA5_SURFACE_CONVERTED_DIR}/${BASENAME}_temp.nc"
-#     OUT_NC_FILE="${ERA5_SURFACE_CONVERTED_DIR}/${BASENAME}.nc"
+#     TEMP_NC_FILE="${ERA5_CONVERTED_DIR}/${BASENAME}_temp.nc"
+#     OUT_NC_FILE="${ERA5_CONVERTED_DIR}/${BASENAME}.nc"
 #     
 #     echo "  - Converting $BASENAME.grib to NetCDF..."
 #     cdo -f nc4 -s copy "$IN_GRIB_FILE" "$TEMP_NC_FILE"
@@ -175,117 +75,247 @@ echo ""
 #         echo "    ✗ Failed to convert: $IN_GRIB_FILE"
 #         exit 1
 #     fi
-#     echo "    - Renaming surface variables to PGW4ERA5 format..."
-#     cdo -s chname,var134,PS,var31,FR_SEA_ICE,var129,FIS "$TEMP_NC_FILE" "$OUT_NC_FILE"
+#     
+#     echo "    - Renaming variables to PGW4ERA5 format..."
+#     # Step 1: Rename data variables with CDO (ensure uppercase for PGW4ERA5)
+#     cdo -s chname,z,PHI,t,T,q,QV,u,U,v,V "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
+#     
+#     if [ $? -ne 0 ]; then
+#         echo "    ✗ Failed to rename data variables: $TEMP_NC_FILE"
+#         exit 1
+#     fi
+#     
+#     # Step 2: Rename hybrid coefficient variables and dimensions with NCO ncrename (force overwrite)
+#     echo "    - Renaming hybrid coefficients and dimensions..."
+#     ncrename -O -v hyai,ak -v hybi,bk -v hyam,akm -v hybm,bkm -d nhyi,level1 -d nhym,level2 -d lev,level "${OUT_NC_FILE}.tmp" "$OUT_NC_FILE"
+#     
 #     if [ $? -eq 0 ]; then
 #         echo "    ✓ Successfully converted and renamed: $OUT_NC_FILE"
-#         rm -f "$TEMP_NC_FILE"
+#         # Clean up temporary files
+#         rm -f "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
 #     else
-#         echo "    ✗ Failed to rename surface variables: $TEMP_NC_FILE"
-#         rm -f "$TEMP_NC_FILE"
+#         echo "    ✗ Failed to rename hybrid coefficients: ${OUT_NC_FILE}.tmp"
+#         echo "      NCO error. Checking file structure..."
+#         ncdump -h "${OUT_NC_FILE}.tmp" | grep -E "hyai|hybi|hyam|hybm|ak|bk|akm|bkm"
+#         # Clean up temporary files on error
+#         rm -f "$TEMP_NC_FILE" "${OUT_NC_FILE}.tmp"
 #         exit 1
 #     fi
 # done
 # 
-# echo "✓ STEP 3 completed: Surface level GRIB to NetCDF conversion successful"
+# echo "✓ STEP 2 completed: Model level GRIB to NetCDF conversion successful"
 # echo ""
 # 
 # # =====================================================
-# # STEP 3 VERIFICATION: Check converted surface files
+# # VERIFICATION: Check STEP 2 converted files
 # # =====================================================
 # 
-# echo "=== STEP 3 VERIFICATION ==="
-# echo "Checking converted surface level files:"
-# ls -la ${ERA5_SURFACE_CONVERTED_DIR}/
-# echo ""
-# echo "Checking first converted surface file structure:"
-# FIRST_SL_NC=$(ls -1 ${ERA5_SURFACE_CONVERTED_DIR}/*.nc | head -n 1)
-# if [ -n "$FIRST_SL_NC" ]; then
-#     echo "File: $(basename $FIRST_SL_NC)"
-#     echo "Variables:"
-#     cdo -s showname "$FIRST_SL_NC"
-#     echo "Key variables check:"
-#     cdo -s showname "$FIRST_SL_NC" | grep -E "var134|var129|var165|var166"
-#     echo "Dimensions:"
-#     ncdump -h "$FIRST_SL_NC" | grep "dimensions:" -A 5
+# echo "=== VERIFICATION: STEP 2 Output Check ==="
+# FIRST_ML_NC=$(ls -1 ${ERA5_CONVERTED_DIR}/*.nc 2>/dev/null | head -n 1)
+# if [ -n "$FIRST_ML_NC" ]; then
+#     echo "Files converted: $(ls -1 ${ERA5_CONVERTED_DIR}/*.nc | wc -l) NetCDF files"
+#     echo "Variables: $(cdo -s showname "$FIRST_ML_NC")"
+#     
+#     # Check PGW4ERA5 required variables
+#     echo "  Checking PGW4ERA5 required variables..."
+#     DATA_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "T\(|U\(|V\(|QV\(|PHI\(")
+#     HYBRID_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "ak\(|bk\(|akm\(|bkm\(")
+#     DIM_VARS=$(ncdump -h "$FIRST_ML_NC" | grep -E "level1|level2")
+#     
+#     if [ -n "$DATA_VARS" ] && [ -n "$HYBRID_VARS" ] && [ -n "$DIM_VARS" ]; then
+#         echo "PGW4ERA5 variables: All required variables present"
+#         echo "  Data vars: $DATA_VARS"
+#         echo "  Hybrid coeffs: $HYBRID_VARS"
+#         echo "  Dimensions: $DIM_VARS"
+#     else
+#         echo "Missing required PGW4ERA5 variables!"
+#         echo "  Data vars: $DATA_VARS"
+#         echo "  Hybrid coeffs: $HYBRID_VARS"
+#         echo "  Dimensions: $DIM_VARS"
+#         exit 1
+#     fi
 # else
-#     echo "ERROR: No converted surface files found!"
+#     echo "ERROR: No converted files found!"
 #     exit 1
 # fi
-# echo "✓ STEP 3 verification completed"
+# echo "✓ STEP 2 verification completed"
 # echo ""
+
+# =====================================================
+# STEP 3: CONVERT ERA5 SURFACE LEVEL GRIB TO NETCDF
+# =====================================================
+
+echo "STEP 3: Converting ERA5 Surface Level GRIB to NetCDF..."
+
+# Check ERA5 surface level directory  
+if [ ! -d "$ERA5_SURFACE_GRIB_DIR" ]; then
+    echo "ERROR: ERA5 surface level GRIB directory not found: $ERA5_SURFACE_GRIB_DIR"
+    exit 1
+fi
+
+# Generate date range pattern from START_DATE and END_DATE
+# Convert YYYY-MM-DD to YYYYMMDD format
+START_DATE_PATTERN=$(echo "$START_DATE" | sed 's/-//g')
+END_DATE_PATTERN=$(echo "$END_DATE" | sed 's/-//g')
+
+echo "Processing date range: $START_DATE to $END_DATE"
+echo "Date pattern: ${START_DATE_PATTERN} to ${END_DATE_PATTERN}"
+
+# Find all surface level GRIB files in the date range
+SL_GRIB_FILES=$(find "$ERA5_SURFACE_GRIB_DIR" -path "*/${START_DATE_PATTERN}/*sl*.grib" -o -path "*/${END_DATE_PATTERN}/*sl*.grib" | wc -l)
+
+# If START_DATE and END_DATE are different, also check intermediate dates
+if [ "$START_DATE_PATTERN" != "$END_DATE_PATTERN" ]; then
+    # Generate intermediate dates (simple approach for consecutive days)
+    CURRENT_DATE=$(date -d "$START_DATE +1 day" +%Y%m%d)
+    END_DATE_CHECK=$(date -d "$END_DATE -1 day" +%Y%m%d)
+    
+    while [ "$CURRENT_DATE" -le "$END_DATE_CHECK" ]; do
+        INTERMEDIATE_FILES=$(find "$ERA5_SURFACE_GRIB_DIR" -path "*/${CURRENT_DATE}/*sl*.grib" | wc -l)
+        SL_GRIB_FILES=$((SL_GRIB_FILES + INTERMEDIATE_FILES))
+        CURRENT_DATE=$(date -d "$CURRENT_DATE +1 day" +%Y%m%d)
+    done
+fi
+
+if [ "$SL_GRIB_FILES" -eq 0 ]; then
+    echo "ERROR: No surface level GRIB files found in date range $START_DATE to $END_DATE"
+    exit 1
+fi
+
+echo "Found $SL_GRIB_FILES surface level GRIB files to convert..."
+
+# Convert surface level GRIB files to NetCDF
+# Build find command with all dates in range
+FIND_CMD="find \"$ERA5_SURFACE_GRIB_DIR\" \\( "
+FIND_CMD="${FIND_CMD}-path \"*/${START_DATE_PATTERN}/*sl*.grib\" "
+
+# Add intermediate dates if different
+if [ "$START_DATE_PATTERN" != "$END_DATE_PATTERN" ]; then
+    CURRENT_DATE=$(date -d "$START_DATE +1 day" +%Y%m%d)
+    END_DATE_CHECK=$(date -d "$END_DATE" +%Y%m%d)
+    
+    while [ "$CURRENT_DATE" -le "$END_DATE_CHECK" ]; do
+        FIND_CMD="${FIND_CMD}-o -path \"*/${CURRENT_DATE}/*sl*.grib\" "
+        CURRENT_DATE=$(date -d "$CURRENT_DATE +1 day" +%Y%m%d)
+    done
+fi
+
+FIND_CMD="${FIND_CMD}\\)"
+
+echo "Executing: $FIND_CMD"
+
+# Execute the find command and process files
+eval "$FIND_CMD" | while read IN_GRIB_FILE; do
+    BASENAME=$(basename "$IN_GRIB_FILE" .grib)
+    TEMP_NC_FILE="${ERA5_SURFACE_CONVERTED_DIR}/${BASENAME}_temp.nc"
+    OUT_NC_FILE="${ERA5_SURFACE_CONVERTED_DIR}/${BASENAME}.nc"
+    
+    echo "  - Converting $BASENAME.grib to NetCDF..."
+    cdo -f nc4 -s copy "$IN_GRIB_FILE" "$TEMP_NC_FILE"
+    
+    if [ $? -ne 0 ]; then
+        echo "    ✗ Failed to convert: $IN_GRIB_FILE"
+        exit 1
+    fi
+    echo "    - Renaming surface variables to PGW4ERA5 format..."
+    cdo -s chname,var134,PS,var31,FR_SEA_ICE,var129,FIS "$TEMP_NC_FILE" "$OUT_NC_FILE"
+    if [ $? -eq 0 ]; then
+        echo "    ✓ Successfully converted and renamed: $OUT_NC_FILE"
+        rm -f "$TEMP_NC_FILE"
+    else
+        echo "    ✗ Failed to rename surface variables: $TEMP_NC_FILE"
+        rm -f "$TEMP_NC_FILE"
+        exit 1
+    fi
+done
+
+echo "✓ STEP 3 completed: Surface level GRIB to NetCDF conversion successful"
+echo ""
+
+# =====================================================
+# STEP 3 VERIFICATION: Check converted surface files
+# =====================================================
+
+echo "=== STEP 3 VERIFICATION ==="
+echo "Checking converted surface level files:"
+ls -la ${ERA5_SURFACE_CONVERTED_DIR}/
+echo ""
+echo "Checking first converted surface file structure:"
+FIRST_SL_NC=$(ls -1 ${ERA5_SURFACE_CONVERTED_DIR}/*.nc | head -n 1)
+if [ -n "$FIRST_SL_NC" ]; then
+    echo "File: $(basename $FIRST_SL_NC)"
+    echo "Variables:"
+    cdo -s showname "$FIRST_SL_NC"
+    echo "Key variables check:"
+    cdo -s showname "$FIRST_SL_NC" | grep -E "PS|FR_SEA_ICE|FIS"
+    echo "Dimensions:"
+    ncdump -h "$FIRST_SL_NC" | grep "dimensions:" -A 5
+else
+    echo "ERROR: No converted surface files found!"
+    exit 1
+fi
+echo "✓ STEP 3 verification completed"
+echo ""
 
 # =====================================================
 # STEP 4: MERGE MODEL LEVEL AND SURFACE LEVEL DATA
 # =====================================================
 
-# COMMENTED FOR STEP-BY-STEP TESTING
-# echo "STEP 4: Merging Model Level and Surface Level Data..."
-# 
-# # Process each time step
-# find "$ERA5_CONVERTED_DIR" -name "*.nc" | sort | while read ML_FILE; do
-#     BASENAME=$(basename "$ML_FILE" .nc)
-#     # Extract time stamp from model level file name (e.g., era5_ml_0p25_2018091306)
-#     TIMESTAMP=$(echo "$BASENAME" | grep -o '[0-9]\{10\}')
-#     
-#     if [ -z "$TIMESTAMP" ]; then
-#         echo "WARNING: Could not extract timestamp from $BASENAME, skipping..."
-#         continue
-#     fi
-#     
-#     # Find corresponding surface level file
-#     SL_FILE=$(find "$ERA5_SURFACE_CONVERTED_DIR" -name "*${TIMESTAMP}*.nc" | head -n 1)
-#     
-#     if [ -z "$SL_FILE" ] || [ ! -f "$SL_FILE" ]; then
-#         echo "WARNING: No corresponding surface file found for timestamp $TIMESTAMP, skipping..."
-#         continue
-#     fi
-#     
-#     echo "Processing timestamp: $TIMESTAMP"
-#     echo "  Model level file: $(basename $ML_FILE)"
-#     echo "  Surface level file: $(basename $SL_FILE)"
-#     
-#     # Define output files
-#     COMBINED_TEMP_FILE="${ERA5_COMBINED_DIR}/combined_${TIMESTAMP}_temp.nc"
-#     RENAMED_FILE="${ERA5_COMBINED_DIR}/combined_${TIMESTAMP}_renamed.nc"
-#     FINAL_FILE="${ERA5_COMBINED_DIR}/cas${TIMESTAMP}0000.nc"
-#     
-#     # Step 4.1: Merge model level and surface level data
-#     echo "    - Merging data files..."
-#     cdo merge "$ML_FILE" "$SL_FILE" "$COMBINED_TEMP_FILE"
-#     
-#     if [ $? -ne 0 ]; then
-#         echo "    ✗ Failed to merge files for timestamp $TIMESTAMP"
-#         exit 1
-#     fi
-#     
-#     # Step 4.2: Rename variables to match PGW4ERA5 requirements
-#     echo "    - Renaming variables..."
-#     cdo chname,z,PHI,t,T,q,QV,u,U,v,V,var134,PS,var31,FR_SEA_ICE,hyai,ak,hybi,bk,hyam,akm,hybm,bkm #         "$COMBINED_TEMP_FILE" "$RENAMED_FILE"
-#     
-#     if [ $? -ne 0 ]; then
-#         echo "    ✗ Failed to rename variables for timestamp $TIMESTAMP"
-#         exit 1
-#     fi
-#     
-#     # Step 4.3: Final file naming for PGW4ERA5
-#     mv "$RENAMED_FILE" "$FINAL_FILE"
-#     
-#     if [ $? -eq 0 ]; then
-#         echo "    ✓ Successfully created: $(basename $FINAL_FILE)"
-#         # Clean up temporary file
-#         rm -f "$COMBINED_TEMP_FILE"
-#     else
-#         echo "    ✗ Failed to create final file for timestamp $TIMESTAMP"
-#         exit 1
-#     fi
-# done
-# 
-# echo "✓ STEP 4 completed: Data merging and variable renaming successful"
-# echo ""
+echo "STEP 4: Merging Model Level and Surface Level Data..."
+
+# Process each time step
+find "$ERA5_CONVERTED_DIR" -name "*.nc" | sort | while read ML_FILE; do
+    BASENAME=$(basename "$ML_FILE" .nc)
+    # Extract time stamp from model level file name (e.g., era5_ml_0p25_2018091306)
+    TIMESTAMP=$(echo "$BASENAME" | grep -o '[0-9]\{10\}')
+    
+    if [ -z "$TIMESTAMP" ]; then
+        echo "WARNING: Could not extract timestamp from $BASENAME, skipping..."
+        continue
+    fi
+    
+    # Find corresponding surface level file
+    SL_FILE=$(find "$ERA5_SURFACE_CONVERTED_DIR" -name "*${TIMESTAMP}*.nc" | head -n 1)
+    
+    if [ -z "$SL_FILE" ] || [ ! -f "$SL_FILE" ]; then
+        echo "WARNING: No corresponding surface file found for timestamp $TIMESTAMP, skipping..."
+        continue
+    fi
+    
+    echo "Processing timestamp: $TIMESTAMP"
+    echo "  Model level file: $(basename $ML_FILE)"
+    echo "  Surface level file: $(basename $SL_FILE)"
+    
+    # Define output files
+    COMBINED_TEMP_FILE="${ERA5_COMBINED_DIR}/combined_${TIMESTAMP}_temp.nc"
+    FINAL_FILE="${ERA5_COMBINED_DIR}/cas${TIMESTAMP}0000.nc"
+    
+    # Step 4.1: Merge model level and surface level data
+    echo "    - Merging data files..."
+    cdo merge "$ML_FILE" "$SL_FILE" "$COMBINED_TEMP_FILE"
+    
+    if [ $? -ne 0 ]; then
+        echo "    ✗ Failed to merge files for timestamp $TIMESTAMP"
+        exit 1
+    fi
+    
+    # Step 4.2: Final file naming for PGW4ERA5 (no variable renaming needed)
+    echo "    - Creating final file with PGW4ERA5 naming convention..."
+    mv "$COMBINED_TEMP_FILE" "$FINAL_FILE"
+    
+    if [ $? -eq 0 ]; then
+        echo "    ✓ Successfully created: $(basename $FINAL_FILE)"
+    else
+        echo "    ✗ Failed to create final file for timestamp $TIMESTAMP"
+        exit 1
+    fi
+done
+
+echo "✓ STEP 4 completed: Data merging successful (variables already in PGW4ERA5 format)"
+echo ""
 
 # Update ERA5_CONVERTED_DIR to point to the combined files for subsequent steps
-# export ERA5_CONVERTED_DIR="$ERA5_COMBINED_DIR"
+export ERA5_CONVERTED_DIR="$ERA5_COMBINED_DIR"
 
 # =====================================================
 # STEP 5: REGRID DELTAS TO ERA5 GRID 
