@@ -26,19 +26,19 @@ The process is broken into two main stages:
 
 ### 1. Download (`era5_download.sh`)
 This script fetches all required data from the Copernicus Climate Data Store (CDS):
-- **Model-Level Data**: Fetches `t`, `q`, `u`, `v`, `z`, and `lnsp` using the `ERA5-ml_multi.py` script.
-- **Single-Level Data**: Fetches surface variables like skin temperature and sea-ice cover using `ERA5-sl_simple.py`.
-- **Job Submission**: Upon successful download, it configures and submits the `era5_auto_postprocess.sh` job to the scheduler.
+-   **Model-Level Data**: Fetches `t`, `q`, `u`, `v`, `z`, and `lnsp` using the `ERA5-ml_multi.py` script.
+-   **Single-Level Data**: Fetches surface variables like skin temperature and sea-ice cover using `ERA5-sl_simple.py`.
+-   **Job Submission**: Upon successful download, it configures and submits the `era5_auto_postprocess.sh` job to the scheduler.
 
 ### 2. Post-Processing (`era5_auto_postprocess.sh`)
 This script chains together six steps to transform the raw data into a final, analysis-ready file:
 
-1.  **Compute Geopotential**: Calculates geopotential on all 137 model levels. This is a critical step that requires careful handling of surface geopotential (`z`) and log surface pressure (`lnsp`).
-2.  **Add Hybrid Coefficients**: Adds the `a/b` hybrid sigma-pressure coefficients necessary for vertical interpolation in many models.
-3.  **Format for PGW (Part 1)**: Renames variables and coordinates to match PGW conventions.
-4.  **Format for PGW (Part 2)**: Correctly calculates fields like relative humidity (`RELHUM`) and surface geopotential (`FIS`).
-5.  **Merge & Finalize**: Combines the processed ML and SL data. It also constructs the 4D soil temperature variable (`T_SO`) from the individual soil layers.
-6.  **Verify**: Performs a final check on the output file to ensure all required variables, dimensions, and attributes are present and correct.
+1.  *Compute Geopotential*: Calculates geopotential on all 137 model levels. This is a critical step that requires careful handling of surface geopotential (`z`) and log surface pressure (`lnsp`).
+2.  *Add Hybrid Coefficients*: Adds the `a/b` hybrid sigma-pressure coefficients necessary for vertical interpolation in many models.
+3.  *Format for PGW (Part 1)*: Renames variables and coordinates to match PGW conventions.
+4.  *Format for PGW (Part 2)*: Correctly calculates fields like relative humidity (`RELHUM`) and surface geopotential (`FIS`).
+5.  *Merge & Finalize*: Combines the processed ML and SL data. It also constructs the 4D soil temperature variable (`T_SO`) from the individual soil layers.
+6.  *Verify*: Performs a final check on the output file to ensure all required variables, dimensions, and attributes are present and correct.
 
 ## Configuration
 
