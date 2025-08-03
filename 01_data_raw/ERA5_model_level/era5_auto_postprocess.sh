@@ -35,17 +35,17 @@
 # Python environment (configurable via environment variable)
 PYTHON_PATH="${PYTHON_PATH:-/EM/zhengyue/micromamba/envs/pgw4era5/bin/python}"
 
-# Configuration - Update these parameters as needed
-DATETIME="2017082200"
-INPUT_DIR="201708/20170822"
-RESOLUTION="0.25"
+# Configuration from command-line arguments
+DATETIME="${1:-2018091300}" # Default if not provided
+INPUT_DIR="${2:-201809/20180913}" # Default if not provided
+RESOLUTION="${RESOLUTION:-0.25}"
 
 # Input files (from era5_download.sh)
 ML_INPUT_FILE="${INPUT_DIR}/era5_ml_${DATETIME}.nc"
 SL_INPUT_FILE="${INPUT_DIR}/era5_sl_${DATETIME}.nc"
 
 # Final output file for PGW4ERA5
-FINAL_OUTPUT="${INPUT_DIR}/cas${DATETIME}000000.nc"
+FINAL_OUTPUT="${INPUT_DIR}/cas${DATETIME}0000.nc"
 
 # Log file
 LOG_FILE="era5_postprocess_${DATETIME}.log"
@@ -287,4 +287,11 @@ log_message "==============================================="
 log_message "End time: $(date)"
 log_message "Log file: ${LOG_FILE}"
 log_message "==============================================="
+
+# Self-destruct SLURM logs on success
+log_message "Pipeline successful. Removing SLURM log files..."
+rm -f "era5_postprocess_${SLURM_JOB_ID}.out"
+rm -f "era5_postprocess_${SLURM_JOB_ID}.err"
+rm -f "${LOG_FILE}"
+
 # ===========================================

@@ -42,7 +42,7 @@ http_proxy="${HTTP_PROXY:-http://192.168.134.192:8080}"
 https_proxy="${HTTPS_PROXY:-$http_proxy}"
 
 # Configuration
-DATETIME="${DATETIME:-2017082200}"
+DATETIME="${1:-${DATETIME:-2018091300}}"
 RESOLUTION="${RESOLUTION:-0.25}"
 
 # Auto post-processing option (set to "true" to enable)
@@ -167,13 +167,8 @@ if [ "$AUTO_POSTPROCESS" = "true" ]; then
     if [ -f "${ML_OUTPUT_FILE}" ] && [ -f "${SL_OUTPUT_FILE}" ]; then
         echo "[SUCCESS] Both input files available, starting post-processing..."
         
-        # Update the post-processing script with current parameters
-        sed -i "s/DATETIME=\".*\"/DATETIME=\"${DATETIME}\"/" era5_auto_postprocess.sh
-        sed -i "s/RESOLUTION=\".*\"/RESOLUTION=\"${RESOLUTION}\"/" era5_auto_postprocess.sh
-        sed -i "s|INPUT_DIR=\".*\"|INPUT_DIR=\"${OUTPUT_DIR}\"|" era5_auto_postprocess.sh
-        
         # Submit post-processing job
-        POSTPROCESS_JOB=$(sbatch era5_auto_postprocess.sh | awk '{print $4}')
+        POSTPROCESS_JOB=$(sbatch era5_auto_postprocess.sh "${DATETIME}" "${OUTPUT_DIR}" | awk '{print $4}')
         
         if [ ! -z "$POSTPROCESS_JOB" ]; then
             echo "[SUCCESS] Post-processing job submitted: ${POSTPROCESS_JOB}"
@@ -197,4 +192,11 @@ fi
 echo ""
 echo "==============================================="
 echo "ERA5 Download Pipeline Completed"
-echo "===============================================" 
+echo "==============================================="
+
+# Self-destruct SLURM logs on success
+if [ -f "${ML_OUTPUT_FILE}" ] && [ -f "${SL_OUTPUT_FILE}" ]; then
+    echo "[INFO] Download successful. Removing SLURM log files..."
+    rm -f "era5_download_${SLURM_JOB_ID}.out"
+    rm -f "era5_download_${SLURM_JOB_ID}.err"
+fi 

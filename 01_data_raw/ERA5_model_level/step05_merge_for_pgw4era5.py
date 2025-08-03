@@ -16,6 +16,12 @@ def merge_era5_files(ml_file, sl_file, output_file):
     ds_ml = xr.open_dataset(ml_file)
     ds_sl = xr.open_dataset(sl_file)
     
+    # Unify longitude coordinates to 0-360 system (same as ML)
+    if ds_sl.lon.min() < 0:
+        print("Converting SL longitude from -180/+180 to 0/360 system...")
+        new_lon = xr.where(ds_sl.lon < 0, ds_sl.lon + 360, ds_sl.lon)
+        ds_sl = ds_sl.assign_coords(lon=new_lon)
+    
     # Merge datasets
     ds_merged = xr.merge([ds_ml, ds_sl])
     

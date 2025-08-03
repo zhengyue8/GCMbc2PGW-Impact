@@ -33,7 +33,9 @@ def compute_geopotential_on_ml(ml_file, sl_file, output_file):
     # Unify longitude coordinates (convert SL to 0-360 system like ML)
     if ds_sl.longitude.min() < 0:
         print("Converting SL longitude from -180/+180 to 0/360 system...")
-        ds_sl = ds_sl.assign_coords(longitude=(ds_sl.longitude % 360)).sortby('longitude')
+        # Correct conversion: convert -180/+180 to 0/360 while preserving grid points
+        new_lon = xr.where(ds_sl.longitude < 0, ds_sl.longitude + 360, ds_sl.longitude)
+        ds_sl = ds_sl.assign_coords(longitude=new_lon)
     
     print(f"Model Level dimensions: {dict(ds_ml.sizes)}")
     print(f"Single Level dimensions: {dict(ds_sl.sizes)}")
@@ -127,7 +129,7 @@ def compute_geopotential_on_ml(ml_file, sl_file, output_file):
                 H = R * T_surface / g  # Scale height
                 z_surface = -H * np.log(ps_t / 101325.0)  # Reference pressure 101325 Pa
                 zg_surface = g * z_surface
-                zg.data[t, lev, :, :] = zg_surface.data
+                zg[t, lev, :, :] = zg_surface
             else:
                 # Upper levels - integrate hydrostatic equation
                 # Get temperature at previous level
@@ -150,7 +152,7 @@ def compute_geopotential_on_ml(ml_file, sl_file, output_file):
                 dz = -R * T_avg / g * dp / p_avg
                 
                 # Geopotential at current level
-                zg.data[t, lev, :, :] = zg.data[t, lev-1, :, :] + g * dz
+                zg[t, lev, :, :] = zg[t, lev-1, :, :] + g * dz
     
     # Add geopotential to dataset
     ds_ml['zg'] = zg
@@ -207,4 +209,4 @@ def main():
         sys.exit(1)
 
 if __name__ == "__main__":
-    main()
+    main() 
