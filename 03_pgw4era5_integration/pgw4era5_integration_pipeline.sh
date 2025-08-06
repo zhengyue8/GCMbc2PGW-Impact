@@ -7,6 +7,72 @@
 #              Converts ERA5 GRIB to NetCDF, regrids deltas, and applies PGW forcing.
 #              All steps and conventions follow the project technical roadmap.
 
+# =============================================================================
+# USER CONFIGURATION - Modify only this section
+# =============================================================================
+# Case study configuration
+export CASE_NAME="Hato2017"
+export ANALYSIS_TIME="2017082200"  # Format: YYYYMMDDHH (single time point analysis)
+
+# ERA5 Download configuration (optional)
+export ENABLE_ERA5_DOWNLOAD="true"  # Set to "true" to enable automatic download
+export ERA5_RESOLUTION="0.25"        # Horizontal resolution in degrees
+
+# Cleanup configuration (optional)
+export ENABLE_CLEANUP="true"        # Set to "true" to enable automatic cleanup of intermediate files
+
+# Validation configuration (optional)
+export ENABLE_VALIDATION="true"     # Set to "true" to enable automatic validation analysis
+
+# Auto-generate derived date formats from ANALYSIS_TIME
+export START_DATE=$(echo ${ANALYSIS_TIME} | sed 's/\(....\)\(..\)\(..\).*/\1-\2-\3/')
+export END_DATE=${START_DATE}  # Single time point, so start = end
+
+# Environment configuration
+export CONDA_ENV="pgw4era5"
+
+# Base project directory (needed for ERA5 download step)
+export PROJECT_ROOT="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact"
+# =============================================================================
+
+# =====================================================
+# STEP 0: ERA5 DATA DOWNLOAD (OPTIONAL)
+# =====================================================
+
+if [ "${ENABLE_ERA5_DOWNLOAD}" = "true" ]; then
+    echo "==========================================="
+    echo "STEP 0: ERA5 Data Download"
+    echo "==========================================="
+    echo "Downloading ERA5 data for: ${ANALYSIS_TIME}"
+    echo "Resolution: ${ERA5_RESOLUTION} degrees"
+    
+    # Navigate to ERA5 download directory
+    cd "${PROJECT_ROOT}/01_data_raw/ERA5_model_level"
+    
+    # Set environment variables for ERA5 download script
+    export DATETIME=${ANALYSIS_TIME}
+    export RESOLUTION=${ERA5_RESOLUTION}
+    export AUTO_POSTPROCESS="true"
+    
+    # Execute ERA5 download (non-interactive mode)
+    echo "Executing ERA5 download script..."
+    bash era5_download.sh
+    
+    if [ $? -eq 0 ]; then
+        echo "✓ STEP 0 completed: ERA5 data download successful"
+    else
+        echo "✗ STEP 0 failed: ERA5 data download error"
+        exit 1
+    fi
+    
+    # Return to integration directory
+    cd "${PROJECT_ROOT}/03_pgw4era5_integration"
+    echo ""
+else
+    echo "STEP 0: ERA5 download skipped (ENABLE_ERA5_DOWNLOAD=false)"
+    echo ""
+fi
+
 # =====================================================
 # STEP 1: ENVIRONMENT SETUP AND INITIALIZATION
 # =====================================================
@@ -14,12 +80,13 @@
 set -euo pipefail  # Exit on any error, undefined variable, or pipe failure
 
 echo "==========================================="
-echo "PGW4ERA5 Integration Pipeline (v3) Started"
+echo "PGW4ERA5 Integration Pipeline Started"
 echo "$(date)"
 echo "==========================================="
 
 # Source configuration
-source ./config_pgw.sh
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/config_pgw.sh"
 
 # Activate the pgw4era5 environment using micromamba
 echo "STEP 1: Setting up environment..."
@@ -102,7 +169,7 @@ if [ -f "$REGRIDDED_DIR/siconc_delta.nc" ]; then
     echo "✓ siconc_delta.nc already exists, skipping creation"
 else
     echo "Creating siconc_delta.nc with zero values (no sea ice change expected)..."
-    python ./create_siconc_delta.py "$REGRIDDED_DIR"
+    python "${SCRIPT_DIR}/create_siconc_delta.py" "$REGRIDDED_DIR"
     
     if [ $? -eq 0 ]; then
         echo "✓ STEP 2.5 completed: siconc_delta.nc created successfully"
@@ -120,22 +187,14 @@ echo ""
 echo "STEP 3: Applying Deltas to Converted ERA5..."
 
 # Fix hurs_delta.nc dimension issue (remove extra lev dimension for surface variable)
-echo "Checking and fixing hurs_delta.nc dimensions..."
-echo "  DEBUG: REGRIDDED_DIR = $REGRIDDED_DIR"
-if [ -f "$REGRIDDED_DIR/hurs_delta.nc" ]; then
-    echo "  DEBUG: hurs_delta.nc file exists"
-    echo "  DEBUG: Current dimensions:"
-    ncdump -h "$REGRIDDED_DIR/hurs_delta.nc" | grep -E "lev =|hurs.*\("
-    # Always fix hurs_delta.nc if it has lev dimension (force fix for surface variable)
-    echo "  Forcing fix of hurs_delta.nc dimensions (removing lev dimension for surface variable)..."
-    cp "$REGRIDDED_DIR/hurs_delta.nc" "$REGRIDDED_DIR/hurs_delta.nc.backup_dim_fix"
-    ncwa -a lev "$REGRIDDED_DIR/hurs_delta.nc.backup_dim_fix" "$REGRIDDED_DIR/hurs_delta.nc"
-    echo "  ✓ hurs_delta.nc dimensions fixed with ncwa"
-    echo "  DEBUG: After fix:"
-    ncdump -h "$REGRIDDED_DIR/hurs_delta.nc" | grep "float hurs"
-else
-    echo "  ✗  hurs_delta.nc not found"
-fi
+# NOTE: Since the regridded delta has been processed
+# Commented out because hurs_delta.nc does not contain lev dimension
+# if [ -f "$REGRIDDED_DIR/hurs_delta.nc" ]; then
+#     echo "Fixing hurs_delta.nc dimensions..."
+#     cp "$REGRIDDED_DIR/hurs_delta.nc" "$REGRIDDED_DIR/hurs_delta.nc.backup"
+#     ncwa -a lev "$REGRIDDED_DIR/hurs_delta.nc.backup" "$REGRIDDED_DIR/hurs_delta.nc"
+#     echo "✓ hurs_delta.nc dimensions fixed"
+# fi
 
 # Check if the step_03 script exists
 if [ ! -f "./PGW4ERA5/step_03_apply_to_era.py" ]; then
@@ -161,16 +220,67 @@ fi
 echo ""
 
 # =====================================================
-# STEP 4: PIPELINE COMPLETION SUMMARY
+# STEP 4: CLEANUP AND VALIDATION (OPTIONAL)
 # =====================================================
 
+# Optional cleanup of intermediate files
+if [ "${ENABLE_CLEANUP}" = "true" ]; then
+    echo ""
+    echo "STEP 4.1: Cleaning up intermediate files..."
+    if [ -d "${REGRIDDED_DIR}" ]; then
+        CLEANUP_SIZE=$(du -sh "${REGRIDDED_DIR}" 2>/dev/null | cut -f1)
+        rm -rf "${REGRIDDED_DIR}" && echo "✓ Cleaned up ${CLEANUP_SIZE} regridded deltas"
+    fi
+fi
+
+# Optional validation analysis
+if [ "${ENABLE_VALIDATION}" = "true" ]; then
+    echo ""
+    echo "STEP 4.2: Running Validation Analysis..."
+    cd "${PROJECT_ROOT}/04_model_validation"
+    python3 pgw_validation_analysis.py
+    if [ $? -eq 0 ]; then
+        echo "✓ Validation analysis completed successfully"
+    else
+        echo "✗ Validation analysis failed"
+        exit 1
+    fi
+    cd "${PROJECT_ROOT}"
+fi
+
+# =====================================================
+# PIPELINE COMPLETION SUMMARY
+# =====================================================
+
+echo ""
 echo "==========================================="
 echo "PGW4ERA5 Integration Pipeline (v4) Completed!"
+echo "==========================================="
+echo "Configuration:"
+echo "  Case: ${CASE_NAME}"
+echo "  Time: ${ANALYSIS_TIME}"
+echo "  Date: ${START_DATE}"
+echo ""
 echo "Completed steps:"
+if [ "${ENABLE_ERA5_DOWNLOAD}" = "true" ]; then
+    echo "  0. ERA5 data download"
+fi
 echo "  1. Environment setup"
 echo "  2. Delta regridding to ERA5 grid"
 echo "  3. PGW delta application to ERA5 data"
+if [ "${ENABLE_CLEANUP}" = "true" ]; then
+    echo "  4.1. Cleanup of intermediate files"
+fi
+if [ "${ENABLE_VALIDATION}" = "true" ]; then
+    echo "  4.2. Validation analysis"
+fi
 echo ""
-echo "Output directory: ${PGW_FINAL_OUTPUT_DIR}"
-echo "$(date)"
+echo "Output files:"
+echo "  PGW output: ${PGW_FINAL_OUTPUT_DIR}"
+if [ "${ENABLE_VALIDATION}" = "true" ]; then
+    echo "  Validation results: ${PROJECT_ROOT}/04_model_validation/${ANALYSIS_TIME}"
+fi
+echo ""
+echo "Completed at: $(date)"
 echo "==========================================="
+

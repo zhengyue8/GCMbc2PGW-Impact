@@ -1,5 +1,100 @@
 # Protect intermediate files from accidental deletion
 01_data_raw/ERA5_netcdf/
-03_pgw4era5_integration/work/preprocessed_deltas/
+
+# Large data directories (should not be tracked)
+01_data_raw/ERA5_model_level/*/
+02_calculate_deltas/deltas_raw/
+03_pgw4era5_integration/work/
+03_pgw4era5_integration/output_pgw/
+04_model_validation/*/
+
+# Log files
 *.log
+*.out
+*.err
 nohup.out
+
+# Python cache and temporary files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# SLURM job files
+slurm-*.out
+slurm-*.err
+
+# ERA5 specific files
+era5_*.out
+era5_*.err
+era5_postprocess_*.log
+
+# NetCDF temporary files
+*.nc.tmp
+*.nc4.tmp
+
+# Large intermediate files
+*.nc.backup
+*.nc.backup_dim_fix
+
+# Model output files (large)
+*.nc
+!*.nc.example
+!config_*.nc
+
+# Data analysis outputs
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.eps
+*.svg
+
+# Compressed files
+*.gz
+*.tar
+*.zip
+*.7z
+
+# Environment files
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Configuration files with sensitive data
+config_local.py
+secrets.py
+*.key
+*.pem
