@@ -3,7 +3,7 @@
 
 # Large data directories (should not be tracked)
 01_data_raw/ERA5_model_level/*/
-02_calculate_deltas/deltas_raw/
+# 02_calculate_deltas/deltas_raw/  # Now tracked with Git LFS
 03_pgw4era5_integration/work/
 03_pgw4era5_integration/output_pgw/
 04_model_validation/*/
@@ -71,6 +71,7 @@ era5_postprocess_*.log
 *.nc
 !*.nc.example
 !config_*.nc
+!02_calculate_deltas/deltas_raw/**/*.nc
 
 # Data analysis outputs
 *.png
