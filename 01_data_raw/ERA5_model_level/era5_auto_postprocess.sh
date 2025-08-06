@@ -45,7 +45,7 @@ ML_INPUT_FILE="${INPUT_DIR}/era5_ml_${DATETIME}.nc"
 SL_INPUT_FILE="${INPUT_DIR}/era5_sl_${DATETIME}.nc"
 
 # Final output file for PGW4ERA5
-FINAL_OUTPUT="${INPUT_DIR}/cas${DATETIME}0000.nc"
+FINAL_OUTPUT="${INPUT_DIR}/cas${DATETIME}.nc"
 
 # Log file
 LOG_FILE="era5_postprocess_${DATETIME}.log"
@@ -59,7 +59,7 @@ log_message() {
 print_step() {
     echo ""
     echo "===============================================" | tee -a ${LOG_FILE}
-    echo "STEP $1: $2" | tee -a ${LOG_FILE}
+    echo "ERA5 Raw Data Post-Processing: STEP $1: $2" | tee -a ${LOG_FILE}
     echo "===============================================" | tee -a ${LOG_FILE}
 }
 
@@ -105,6 +105,15 @@ fi
 if ! check_file "$SL_INPUT_FILE" 10; then
     log_message "[FATAL] Single Level input file validation failed"  
     exit 1
+fi
+
+# Check if final output file already exists
+if check_file "$FINAL_OUTPUT" 150; then
+    log_message "[SKIP] Post-processing already completed: $FINAL_OUTPUT"
+    log_message "==============================================="
+    log_message "ERA5 Post-Processing Pipeline SKIPPED"
+    log_message "==============================================="
+    exit 0
 fi
 
 # Step 1: Compute Geopotential on Model Levels
@@ -288,10 +297,14 @@ log_message "End time: $(date)"
 log_message "Log file: ${LOG_FILE}"
 log_message "==============================================="
 
-# Self-destruct SLURM logs on success
-log_message "Pipeline successful. Removing SLURM log files..."
-rm -f "era5_postprocess_${SLURM_JOB_ID}.out"
-rm -f "era5_postprocess_${SLURM_JOB_ID}.err"
-rm -f "${LOG_FILE}"
+# Self-destruct SLURM logs on success (only in SLURM environment)
+if [ ! -z "${SLURM_JOB_ID:-}" ]; then
+    log_message "Pipeline successful. Removing SLURM log files..."
+    rm -f "era5_postprocess_${SLURM_JOB_ID}.out"
+    rm -f "era5_postprocess_${SLURM_JOB_ID}.err"
+    rm -f "${LOG_FILE}"
+else
+    log_message "Pipeline successful. Log file preserved: ${LOG_FILE}"
+fi
 
 # ===========================================

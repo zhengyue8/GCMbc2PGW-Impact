@@ -167,15 +167,30 @@ if [ "$AUTO_POSTPROCESS" = "true" ]; then
     if [ -f "${ML_OUTPUT_FILE}" ] && [ -f "${SL_OUTPUT_FILE}" ]; then
         echo "[SUCCESS] Both input files available, starting post-processing..."
         
-        # Submit post-processing job
-        POSTPROCESS_JOB=$(sbatch era5_auto_postprocess.sh "${DATETIME}" "${OUTPUT_DIR}" | awk '{print $4}')
-        
-        if [ ! -z "$POSTPROCESS_JOB" ]; then
-            echo "[SUCCESS] Post-processing job submitted: ${POSTPROCESS_JOB}"
-            echo "Monitor with: squeue -j ${POSTPROCESS_JOB}"
-            echo "Check progress: tail -f era5_postprocess_${POSTPROCESS_JOB}.out"
+        # Check if running in SLURM environment
+        if [ ! -z "${SLURM_JOB_ID:-}" ]; then
+            echo "[INFO] Running in SLURM environment, submitting post-processing job..."
+            # Submit post-processing job via sbatch
+            POSTPROCESS_JOB=$(sbatch era5_auto_postprocess.sh "${DATETIME}" "${OUTPUT_DIR}" | awk '{print $4}')
+            
+            if [ ! -z "$POSTPROCESS_JOB" ]; then
+                echo "[SUCCESS] Post-processing job submitted: ${POSTPROCESS_JOB}"
+                echo "Monitor with: squeue -j ${POSTPROCESS_JOB}"
+                echo "Check progress: tail -f era5_postprocess_${POSTPROCESS_JOB}.out"
+            else
+                echo "[FAILED] Failed to submit post-processing job"
+            fi
         else
-            echo "[FAILED] Failed to submit post-processing job"
+            echo "[INFO] Running in non-SLURM environment, executing post-processing directly..."
+            # Execute post-processing directly
+            bash era5_auto_postprocess.sh "${DATETIME}" "${OUTPUT_DIR}"
+            POSTPROCESS_EXIT=$?
+            
+            if [ $POSTPROCESS_EXIT -eq 0 ]; then
+                echo "[SUCCESS] Post-processing completed successfully"
+            else
+                echo "[FAILED] Post-processing failed with exit code: $POSTPROCESS_EXIT"
+            fi
         fi
     else
         echo "[ERROR] Cannot start post-processing: input files missing"
@@ -186,7 +201,7 @@ else
     echo ""
     echo "[INFO] Auto post-processing disabled"
     echo "   To enable: set AUTO_POSTPROCESS=\"true\" in this script"
-    echo "   Manual run: sbatch era5_auto_postprocess.sh"
+    echo "   Manual run: bash era5_auto_postprocess.sh"
 fi
 
 echo ""
@@ -194,9 +209,13 @@ echo "==============================================="
 echo "ERA5 Download Pipeline Completed"
 echo "==============================================="
 
-# Self-destruct SLURM logs on success
+# Self-destruct SLURM logs on success (only in SLURM environment)
 if [ -f "${ML_OUTPUT_FILE}" ] && [ -f "${SL_OUTPUT_FILE}" ]; then
-    echo "[INFO] Download successful. Removing SLURM log files..."
-    rm -f "era5_download_${SLURM_JOB_ID}.out"
-    rm -f "era5_download_${SLURM_JOB_ID}.err"
+    if [ ! -z "${SLURM_JOB_ID:-}" ]; then
+        echo "[INFO] Download successful. Removing SLURM log files..."
+        rm -f "era5_download_${SLURM_JOB_ID}.out"
+        rm -f "era5_download_${SLURM_JOB_ID}.err"
+    else
+        echo "[INFO] Download successful. Running in non-SLURM environment."
+    fi
 fi 
