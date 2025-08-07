@@ -5,7 +5,7 @@
 [![CDO](https://img.shields.io/badge/CDO-Required-green.svg)](https://code.mpimet.mpg.de/projects/cdo)
 [![Git LFS](https://img.shields.io/badge/Git%20LFS-Enabled-orange.svg)](https://git-lfs.github.com/)
 
-**Author: Y.[2025]**
+**Author: [Yue Zheng](https://github.com/zhengyue8)**
 
 A complete, end-to-end scientific workflow for generating high-resolution future climate forcing fields for case-study-based regional climate modeling using Pseudo-Global Warming (PGW) methodology.
 
@@ -23,7 +23,7 @@ Our approach combines three state-of-the-art resources:
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/climate-scenario-replayer.git
+git clone https://github.com/zhengyue8/climate-scenario-replayer.git
 cd climate-scenario-replayer
 
 # Install dependencies
@@ -131,9 +131,9 @@ If you use this software in your research, please cite:
 ```bibtex
 @software{climate_scenario_replayer_2025,
   title={Climate Scenario Replayer: PGW4ERA5 with CMIP6 Bias Correction},
-  author={Y.},
+  author={Zheng, Yue},
   year={2025},
-  url={https://github.com/yourusername/climate-scenario-replayer}
+  url={https://github.com/zhengyue8/climate-scenario-replayer}
 }
 ```
 
@@ -146,10 +146,10 @@ If you use this software in your research, please cite:
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/climate-scenario-replayer/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/climate-scenario-replayer/discussions)
-- **Email**: [your.email@institution.edu]
+- **Issues**: [GitHub Issues](https://github.com/zhengyue8/climate-scenario-replayer/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/zhengyue8/climate-scenario-replayer/discussions)
+- **Email**: [yue.zheng@outlook.com](mailto:yue.zheng@outlook.com)
 
 ---
 
-**Note**: This project is actively maintained. For the latest updates, please check our [releases page](https://github.com/yourusername/climate-scenario-replayer/releases). 
+**Note**: This project is actively maintained. For the latest updates, please check our [releases page](https://github.com/zhengyue8/climate-scenario-replayer/releases). 
