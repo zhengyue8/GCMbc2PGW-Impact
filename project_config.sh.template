@@ -1,0 +1,74 @@
+#!/bin/bash
+# =============================================================================
+# Master configuration file for the GCMbc2PGW-Impact project
+# =============================================================================
+# 
+# USER: Please copy this file to project_config.sh and edit the paths below
+#       to match your system configuration.
+#
+# Usage: cp project_config.sh.template project_config.sh
+#        Then edit project_config.sh with your actual paths
+#
+# =============================================================================
+
+# Project root directory - CHANGE THIS TO YOUR ACTUAL PROJECT PATH
+export PROJECT_ROOT="/path/to/your/GCMbc2PGW-Impact"
+
+# Data directories
+export RAW_DATA_DIR="${PROJECT_ROOT}/01_data_raw"
+export GCMBC_RAW_DATA_DIR="${RAW_DATA_DIR}/GCMbc_raw_data"
+export GCMBC_SSP585_DIR="${GCMBC_RAW_DATA_DIR}/ssp585"
+export GCMBC_HISTORICAL_DIR="${GCMBC_RAW_DATA_DIR}/historical"
+
+# Delta calculation directories
+export DELTA_CALC_DIR="${PROJECT_ROOT}/02_calculate_deltas"
+export DELTA_INTERMEDIATE_DIR="${DELTA_CALC_DIR}/intermediate"
+export DELTA_OUTPUT_DIR="${DELTA_CALC_DIR}/deltas_raw"
+
+# PGW4ERA5 integration directories
+export PGW_INTEGRATION_DIR="${PROJECT_ROOT}/03_pgw4era5_integration"
+export PGW_WORK_DIR="${PGW_INTEGRATION_DIR}/work"
+export PGW_OUTPUT_DIR="${PGW_INTEGRATION_DIR}/output_pgw"
+
+# Validation directories
+export VALIDATION_DIR="${PROJECT_ROOT}/04_model_validation"
+
+# ERA5 data directories
+export ERA5_RAW_DIR="${RAW_DATA_DIR}/ERA5_model_level"
+export ERA5_OUTPUT_DIR="${ERA5_RAW_DIR}/output"
+
+# =============================================================================
+# Environment-specific settings
+# =============================================================================
+
+# Micromamba installation path - CHANGE THIS TO YOUR ACTUAL MICROMAMBA PATH
+export MICROMAMBA_ROOT="/path/to/your/micromamba"
+export MICROMAMBA_INIT_SCRIPT="${MICROMAMBA_ROOT}/etc/profile.d/micromamba.sh"
+
+# Python environment (if using conda/micromamba)
+export PYTHON_ENV="pgw4era5"
+
+# CDO path (if not in system PATH)
+# export CDO_PATH="/path/to/cdo"
+
+# =============================================================================
+# Download configuration
+# =============================================================================
+
+# Download URLs and files
+export GCMBC_DOWNLOAD_URLS_FILE="${GCMBC_RAW_DATA_DIR}/urls_to_download_ssp585.txt"
+export GCMBC_DOWNLOAD_PART_AA="${GCMBC_RAW_DATA_DIR}/url_part_aa"
+export GCMBC_DOWNLOAD_PART_AB="${GCMBC_RAW_DATA_DIR}/url_part_ab"
+export GCMBC_DOWNLOAD_PART_AC="${GCMBC_RAW_DATA_DIR}/url_part_ac"
+export GCMBC_DOWNLOAD_PART_AD="${GCMBC_RAW_DATA_DIR}/url_part_ad"
+
+# =============================================================================
+# Validation: Check if PROJECT_ROOT exists
+# =============================================================================
+if [ ! -d "${PROJECT_ROOT}" ]; then
+    echo "ERROR: PROJECT_ROOT directory does not exist: ${PROJECT_ROOT}"
+    echo "Please edit project_config.sh and set the correct PROJECT_ROOT path"
+    exit 1
+fi
+
+echo "Configuration loaded: PROJECT_ROOT = ${PROJECT_ROOT}"

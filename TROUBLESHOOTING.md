@@ -22,11 +22,12 @@ git lfs version         # Git LFS version
 ### Verify Installation
 
 ```bash
-# Run installation verification
-./test_installation.sh
-
 # Check Python environment
 python -c "import xarray, netCDF4, PGW4ERA5; print('All OK')"
+
+# Check other tools
+cdo --version
+git --version
 ```
 
 ## Common Issues and Solutions
@@ -380,9 +381,6 @@ df -h
 ### Reset Pipeline
 
 ```bash
-# Clean intermediate files
-./clean_intermediate.sh
-
 # Reset to clean state
 git checkout -- .
 git clean -fd

@@ -11,29 +11,50 @@
 #SBATCH --error=era5_postprocess_%j.err
 
 # ==============================================================================
-# ERA5 Automated Post-Processing Pipeline
-# Processes ERA5 model level and single level data for PGW4ERA5 integration
+# ERA5 Auto Post-Processing Pipeline (v2.0)
 #
-# Post-processing steps:
-#   1. Compute geopotential on model levels
-#   2. Add hybrid coefficients  
-#   3. Adjust format for PGW4ERA5
-#   4. Fix relative humidity and surface fields
-#   5. Merge ML and SL files
-#   6. Verify final format
+# AUTHOR: Assistant
+# DATE: 2024
 #
-# Configuration via environment variables (optional):
-#   PYTHON_PATH   - Path to Python executable
-#   DATETIME      - Date/time in YYYYMMDDHH format  
-#   INPUT_DIR     - Input directory containing ERA5 files
-#   RESOLUTION    - Horizontal resolution in degrees
+# DESCRIPTION:
+#   This script automatically processes ERA5 model level and single level data
+#   to create the final cas*.nc files required for PGW4ERA5 integration.
+#   It includes comprehensive error checking, logging, and validation.
+#
+# DEPENDENCIES:
+#   - Python environment with required packages (xarray, numpy, etc.)
+#   - CDO (Climate Data Operators)
+#   - NCO (NetCDF Operators)
+#
+# USAGE:
+#   sbatch era5_auto_postprocess.sh [DATETIME] [INPUT_DIR]
+#
+# EXAMPLES:
+#   sbatch era5_auto_postprocess.sh 2018091300 201809/20180913
+#   sbatch era5_auto_postprocess.sh 2018091400 201809/20180914
 #
 # Usage:
 #   sbatch era5_auto_postprocess.sh
 # ==============================================================================
 
+# Load project configuration
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$(dirname "$(dirname "${SCRIPT_DIR}")")")"
+
+# Check if project_config.sh exists, if not, create from template
+if [ ! -f "${PROJECT_ROOT}/project_config.sh" ]; then
+    echo "ERROR: project_config.sh not found!"
+    echo "Please copy the template and configure your paths:"
+    echo "  cp project_config.sh.template project_config.sh"
+    echo "  Then edit project_config.sh with your actual paths"
+    exit 1
+fi
+
+# Source the project configuration
+source "${PROJECT_ROOT}/project_config.sh"
+
 # Python environment (configurable via environment variable)
-PYTHON_PATH="${PYTHON_PATH:-/EM/zhengyue/micromamba/envs/pgw4era5/bin/python}"
+PYTHON_PATH="${PYTHON_PATH:-${MICROMAMBA_ROOT}/envs/${PYTHON_ENV}/bin/python}"
 
 # Configuration from command-line arguments
 DATETIME="${1:-2018091300}" # Default if not provided

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# calculate_deltas_v2.sh
+# calculate_deltas.sh
 # Author: Y.[2025] - Modified according to CR-20250705-01
 # Description: Automated script to process bias-corrected CMIP6 (GCMbc) data into PGW4ERA5-ready delta files.
 #              Handles atmospheric and land variables separately with correct tas/ts processing.
@@ -30,15 +30,28 @@ echo "CDO version: $(cdo --version | head -1)"
 # 1. CONFIGURATION
 # =============================
 
-# Absolute path for input/output/working directories
-INPUT_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/01_data_raw/GCMbc_raw_data/ssp585"
+# Load project configuration
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "${SCRIPT_DIR}")"
 
-# Land data paths - need to be updated based on actual data location
-INPUT_LND_DIR_HIST="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/01_data_raw/GCMbc_raw_data/historical"
-INPUT_LND_DIR_SSP585="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/01_data_raw/GCMbc_raw_data/ssp585"
+# Check if project_config.sh exists, if not, create from template
+if [ ! -f "${PROJECT_ROOT}/project_config.sh" ]; then
+    echo "ERROR: project_config.sh not found!"
+    echo "Please copy the template and configure your paths:"
+    echo "  cp project_config.sh.template project_config.sh"
+    echo "  Then edit project_config.sh with your actual paths"
+    exit 1
+fi
 
-INTERMEDIATE_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/02_calculate_deltas/intermediate"
-FINAL_DIR="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact/02_calculate_deltas/deltas_raw"
+# Source the project configuration
+source "${PROJECT_ROOT}/project_config.sh"
+
+# Use configuration variables for paths
+INPUT_DIR="${GCMBC_SSP585_DIR}"
+INPUT_LND_DIR_HIST="${GCMBC_HISTORICAL_DIR}"
+INPUT_LND_DIR_SSP585="${GCMBC_SSP585_DIR}"
+INTERMEDIATE_DIR="${DELTA_INTERMEDIATE_DIR}"
+FINAL_DIR="${DELTA_OUTPUT_DIR}"
 
 # Time periods for climatology calculation
 # Updated to match actual data availability: hist 1979-2014, ssp585 2015-2099

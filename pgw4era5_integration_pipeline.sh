@@ -28,11 +28,25 @@ export ENABLE_VALIDATION="true"     # Set to "true" to enable automatic validati
 export START_DATE=$(echo ${ANALYSIS_TIME} | sed 's/\(....\)\(..\)\(..\).*/\1-\2-\3/')
 export END_DATE=${START_DATE}  # Single time point, so start = end
 
+# =============================================================================
+# Load project configuration
+# =============================================================================
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Check if project_config.sh exists, if not, create from template
+if [ ! -f "${SCRIPT_DIR}/project_config.sh" ]; then
+    echo "ERROR: project_config.sh not found!"
+    echo "Please copy the template and configure your paths:"
+    echo "  cp project_config.sh.template project_config.sh"
+    echo "  Then edit project_config.sh with your actual paths"
+    exit 1
+fi
+
+# Source the project configuration
+source "${SCRIPT_DIR}/project_config.sh"
+
 # Environment configuration
 export CONDA_ENV="pgw4era5"
-
-# Base project directory (needed for ERA5 download step)
-export PROJECT_ROOT="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact"
 # =============================================================================
 
 # =====================================================

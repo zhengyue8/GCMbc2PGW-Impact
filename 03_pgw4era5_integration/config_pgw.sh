@@ -14,8 +14,19 @@ export START_DATE="${START_DATE:-2018-09-13}"
 export END_DATE="${END_DATE:-2018-09-13}"
 export CONDA_ENV="${CONDA_ENV:-pgw4era5}"
 
-# Base project directory (fixed)
-export PROJECT_ROOT="/HOME/zhengyue/EM_data/GCMbc2PGW-Impact"
+# Load project configuration if not already loaded
+if [ -z "${PROJECT_ROOT:-}" ]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    PROJECT_ROOT="$(dirname "${SCRIPT_DIR}")"
+    
+    # Check if project_config.sh exists
+    if [ -f "${PROJECT_ROOT}/project_config.sh" ]; then
+        source "${PROJECT_ROOT}/project_config.sh"
+    else
+        echo "WARNING: project_config.sh not found, using default PROJECT_ROOT"
+        export PROJECT_ROOT="/path/to/your/GCMbc2PGW-Impact"
+    fi
+fi
 
 # Auto-generate date-related paths from START_DATE
 START_YEAR_MONTH=$(echo ${START_DATE} | sed 's/-//g' | cut -c1-6)

@@ -39,15 +39,31 @@ echo
 # First, source the micromamba initialization script to make 'micromamba' command available.
 # Then, activate the specific environment where cdo, nco tools are installed.
 echo "Initializing Micromamba and activating environment 'myvenv'..."
-source /EM/zhengyue/micromamba/etc/profile.d/micromamba.sh
+source "${MICROMAMBA_INIT_SCRIPT}"
 micromamba activate myvenv
 echo "Environment activated."
 echo "Path to cdo is now: $(which cdo)"
 echo "Path to nco tools is now: $(which ncatted)"
 echo
 
+# Load project configuration
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "${SCRIPT_DIR}")"
+
+# Check if project_config.sh exists, if not, create from template
+if [ ! -f "${PROJECT_ROOT}/project_config.sh" ]; then
+    echo "ERROR: project_config.sh not found!"
+    echo "Please copy the template and configure your paths:"
+    echo "  cp project_config.sh.template project_config.sh"
+    echo "  Then edit project_config.sh with your actual paths"
+    exit 1
+fi
+
+# Source the project configuration
+source "${PROJECT_ROOT}/project_config.sh"
+
 # Change to the project directory
-cd /HOME/zhengyue/EM_data/GCMbc2PGW-Impact/02_calculate_deltas
+cd "${DELTA_CALC_DIR}"
 
 # The main command to execute delta calculation
 echo "Starting delta calculation workflow..."

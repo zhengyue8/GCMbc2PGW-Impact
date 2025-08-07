@@ -33,9 +33,11 @@ source pgw4era5_env/bin/activate
 
 ```bash
 # Quick verification
-./test_installation.sh
+python -c "import xarray, netCDF4; print('Python dependencies OK')"
+cdo --version
+git --version
 
-# Expected output: All tests passed
+# Expected output: All tools available
 ```
 
 ### 3. Configure Your Environment
@@ -188,9 +190,6 @@ bash pgw4era5_integration_pipeline.sh
 ### Reset and Restart
 
 ```bash
-# Clean intermediate files
-./clean_intermediate.sh
-
 # Restart pipeline
 bash pgw4era5_integration_pipeline.sh
 ```

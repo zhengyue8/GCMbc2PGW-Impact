@@ -1,261 +1,102 @@
-# Installation Guide
+# Installation Guide for GCMbc2PGW-Impact
 
-This guide provides detailed instructions for installing and setting up the Climate Scenario Replayer project.
+This guide provides detailed instructions for setting up the project and its dependencies on a typical Linux-based High-Performance Computing (HPC) cluster.
 
 ## Prerequisites
 
-### System Requirements
+Before you begin, please ensure you have the following available on your system:
 
-- **Operating System**: Linux (Ubuntu 18.04+, CentOS 7+, or similar)
-- **Memory**: Minimum 8GB RAM (16GB+ recommended for large datasets)
-- **Storage**: At least 50GB free space (more for large climate datasets)
-- **Network**: Stable internet connection for downloading data and dependencies
+1. **A Bash Shell**: The workflow scripts are written in Bash.
+2. **Git & Git LFS**: For cloning the repository and handling large data files.
+   ```bash
+   # Check your versions
+   git --version
+   git lfs --version
+   ```
+3. **Micromamba or Conda**: We strongly recommend **Micromamba** for its speed and efficiency, but Conda will also work. This will be used to manage all software dependencies.
 
-### Required Software
+## Installation Steps
 
-1. **Git** (version 2.20+)
-2. **Git LFS** (version 2.10+)
-3. **Python** (version 3.8+)
-4. **CDO** (Climate Data Operators, version 1.9+)
-5. **Bash** (version 4.0+)
+The entire installation process is handled through a single Conda environment file.
 
-## Quick Installation
+### Step 1: Clone the Repository
 
-### Option 1: Automated Installation (Recommended)
+First, clone this repository to your chosen directory on the cluster. It is crucial to use the `--recurse-submodules` flag to also clone the `PGW4ERA5` toolkit.
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/climate-scenario-replayer.git
-cd climate-scenario-replayer
-
-# Run the automated installation script
-./install.sh
+git clone --recurse-submodules https://github.com/zhengyue8/GCMbc2PGW-Impact.git
+cd GCMbc2PGW-Impact
 ```
 
-### Option 2: Manual Installation
+### Step 2: Create and Activate the Conda Environment
 
-Follow the step-by-step instructions below if you prefer manual installation or encounter issues with the automated script.
+This project provides an environment.yml file that specifies all required software, including Python, CDO, NCO, and all necessary Python libraries.
 
-## Step-by-Step Manual Installation
+Create the environment using Micromamba (recommended) or Conda. This command will create a new environment named gcmbc_pgw and install everything automatically.
 
-### Step 1: Install System Dependencies
-
-#### Ubuntu/Debian
 ```bash
-sudo apt update
-sudo apt install -y git git-lfs python3 python3-pip python3-venv \
-    build-essential libnetcdf-dev libhdf5-dev libgdal-dev \
-    libproj-dev libgeos-dev libcurl4-openssl-dev
+# Using Micromamba (faster)
+micromamba env create -f environment.yml
+
+# --- OR ---
+
+# Using Conda (slower)
+# conda env create -f environment.yml
 ```
 
-#### CentOS/RHEL/Rocky Linux
-```bash
-sudo yum update -y
-sudo yum groupinstall -y "Development Tools"
-sudo yum install -y git python3 python3-pip python3-devel \
-    netcdf-devel hdf5-devel gdal-devel proj-devel geos-devel \
-    curl-devel openssl-devel
+Activate the new environment. You must do this every time you start a new terminal session to work on the project.
 
-# Install Git LFS
-curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.rpm.sh | sudo bash
-sudo yum install git-lfs
+```bash
+micromamba activate gcmbc_pgw
 ```
 
-### Step 2: Install CDO (Climate Data Operators)
+Your terminal prompt should now be prefixed with (gcmbc_pgw).
 
-#### Option A: Package Manager (Recommended)
-```bash
-# Ubuntu/Debian
-sudo apt install -y cdo
+### Step 3: Download Pre-calculated Delta Files
 
-# CentOS/RHEL (EPEL repository required)
-sudo yum install -y epel-release
-sudo yum install -y cdo
-```
-
-#### Option B: Source Compilation
-```bash
-# Download and compile CDO from source
-wget https://code.mpimet.mpg.de/attachments/download/26461/cdo-2.0.5.tar.gz
-tar -xzf cdo-2.0.5.tar.gz
-cd cdo-2.0.5
-./configure --prefix=/usr/local
-make -j$(nproc)
-sudo make install
-```
-
-### Step 3: Clone the Repository
+This repository uses Git LFS to manage the large delta files. After cloning, you need to pull the actual data from the LFS storage.
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/climate-scenario-replayer.git
-cd climate-scenario-replayer
-
-# Initialize Git LFS
-git lfs install
+# This command downloads the delta files stored in 02_calculate_deltas/deltas_raw/
 git lfs pull
 ```
 
-### Step 4: Set Up Python Environment
+### Step 4: Configure Project Paths
+
+Before running the main pipeline, you must tell the scripts where your data and project are located.
+
+Copy the configuration template:
 
 ```bash
-# Create a virtual environment
-python3 -m venv pgw4era5_env
-
-# Activate the environment
-source pgw4era5_env/bin/activate
-
-# Upgrade pip
-pip install --upgrade pip
-
-# Install Python dependencies
-pip install -r requirements.txt
+cp project_config.sh.template project_config.sh
 ```
 
-### Step 5: Install PGW4ERA5 Submodule
-
-```bash
-# Initialize and update submodules
-git submodule init
-git submodule update
-
-# Set up PGW4ERA5
-cd PGW4ERA5
-pip install -e .
-cd ..
-```
-
-### Step 6: Configure Environment
-
-```bash
-# Copy configuration template
-cp config_pgw.sh.example config_pgw.sh
-
-# Edit configuration (see Configuration section below)
-nano config_pgw.sh
-```
-
-### Step 7: Verify Installation
-
-```bash
-# Test CDO installation
-cdo --version
-
-# Test Python environment
-python -c "import xarray; import netCDF4; print('Python dependencies OK')"
-
-# Test PGW4ERA5
-python -c "import PGW4ERA5; print('PGW4ERA5 OK')"
-
-# Run installation test
-./test_installation.sh
-```
-
-## Configuration
-
-### Environment Variables
-
-Create or edit your shell profile (`.bashrc`, `.zshrc`, etc.):
-
-```bash
-# Add to your shell profile
-export PGW4ERA5_ROOT="/path/to/climate-scenario-replayer"
-export PYTHONPATH="${PGW4ERA5_ROOT}/PGW4ERA5:${PYTHONPATH}"
-export PATH="${PGW4ERA5_ROOT}/scripts:${PATH}"
-```
-
-### Configuration File
-
-Edit `config_pgw.sh` to set your specific paths and parameters:
-
-```bash
-# Example configuration
-PROJECT_ROOT="/path/to/climate-scenario-replayer"
-WORK_DIR="${PROJECT_ROOT}/03_pgw4era5_integration/work"
-REGRIDDED_DIR="${WORK_DIR}/regridded_deltas"
-OUTPUT_DIR="${PROJECT_ROOT}/03_pgw4era5_integration/output_pgw"
-```
-
-## Troubleshooting
-
-### Common Issues
-
-#### 1. CDO Not Found
-```bash
-# Check if CDO is installed
-which cdo
-
-# If not found, install via package manager or compile from source
-sudo apt install cdo  # Ubuntu/Debian
-```
-
-#### 2. Python Import Errors
-```bash
-# Ensure virtual environment is activated
-source pgw4era5_env/bin/activate
-
-# Reinstall dependencies
-pip install -r requirements.txt --force-reinstall
-```
-
-#### 3. Git LFS Issues
-```bash
-# Reinitialize Git LFS
-git lfs uninstall
-git lfs install
-
-# Pull LFS files
-git lfs pull
-```
-
-#### 4. Permission Issues
-```bash
-# Fix file permissions
-chmod +x *.sh
-chmod +x scripts/*.sh
-```
-
-### Getting Help
-
-If you encounter issues not covered here:
-
-1. Check the [Troubleshooting Guide](TROUBLESHOOTING.md)
-2. Search [GitHub Issues](https://github.com/yourusername/climate-scenario-replayer/issues)
-3. Create a new issue with detailed error information
+Edit the configuration file:
+Open project_config.sh with a text editor (like vim or nano) and change the placeholder paths to the correct absolute paths for your system.
 
 ## Verification
 
-After installation, verify everything works:
+After completing the steps above, you can verify that the environment is set up correctly.
+
+Ensure the environment is active. Your prompt should show (gcmbc_pgw).
+
+Check the core tools:
 
 ```bash
-# Run the verification script
-./verify_installation.sh
+# Check the CDO version
+cdo --version
 
-# Expected output:
-# CDO installation verified
-# Python environment verified
-# PGW4ERA5 toolkit verified
-# Configuration files verified
-# All tests passed
+# Check the NCO version
+ncks --version
+
+# Check the Python version
+python --version
 ```
 
-## Next Steps
+These commands should run without a "command not found" error.
 
-After successful installation:
+You are now ready to run the workflow! Please see the QUICKSTART.md guide for instructions on executing the main pipeline.
 
-1. Read the [Quick Start Guide](QUICKSTART.md)
-2. Review the [User Guide](docs/user_guide.md)
-3. Try running the example workflow
-4. Join our [Discussions](https://github.com/yourusername/climate-scenario-replayer/discussions)
+## Troubleshooting
 
-## Support
-
-For installation support:
-
-- **Documentation**: Check this guide and [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
-- **Issues**: [GitHub Issues](https://github.com/yourusername/climate-scenario-replayer/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/climate-scenario-replayer/discussions)
-
----
-
-**Note**: This installation guide is maintained for the latest release. For older versions, please check the [releases page](https://github.com/yourusername/climate-scenario-replayer/releases). 
+If you encounter issues, please refer to the TROUBLESHOOTING.md guide or open an issue on our GitHub page. 

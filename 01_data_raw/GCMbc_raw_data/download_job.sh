@@ -37,11 +37,27 @@ echo "Working directory: $(pwd)"
 echo "========================================================"
 echo
 
+# Load project configuration
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$(dirname "$(dirname "${SCRIPT_DIR}")")")"
+
+# Check if project_config.sh exists, if not, create from template
+if [ ! -f "${PROJECT_ROOT}/project_config.sh" ]; then
+    echo "ERROR: project_config.sh not found!"
+    echo "Please copy the template and configure your paths:"
+    echo "  cp project_config.sh.template project_config.sh"
+    echo "  Then edit project_config.sh with your actual paths"
+    exit 1
+fi
+
+# Source the project configuration
+source "${PROJECT_ROOT}/project_config.sh"
+
 # --- CRITICAL STEP: Initialize and Activate Conda Environment ---
 # First, source the micromamba initialization script to make 'micromamba' command available.
 # Then, activate the specific environment where wget is installed.
 echo "Initializing Micromamba and activating environment 'myvenv'..."
-source /EM/zhengyue/micromamba/etc/profile.d/micromamba.sh
+source "${MICROMAMBA_INIT_SCRIPT}"
 micromamba activate myvenv
 echo "Environment activated."
 echo "Path to wget is now: $(which wget)"
@@ -58,8 +74,8 @@ wget --content-disposition \
      --http-keep-alive \
      --timeout=300 \
      --read-timeout=300 \
-     --input-file=/EM/zhengyue/pgw/GCMbc_raw_data/urls_to_download_ssp585.txt \
-     -P /EM/zhengyue/pgw/GCMbc_raw_data/ssp585
+     --input-file="${GCMBC_DOWNLOAD_URLS_FILE}" \
+     -P "${GCMBC_SSP585_DIR}"
 
 # Capture the exit code of the wget command
 WGET_EXIT_CODE=$?

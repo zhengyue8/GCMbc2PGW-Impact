@@ -98,6 +98,7 @@ ENV/
 config_local.py
 secrets.py
 *.key
+project_config.sh
 *.pem
 
 # AI tool documentation (not for Git)
