@@ -3,6 +3,7 @@
 
 # Large data directories (should not be tracked)
 01_data_raw/ERA5_model_level/*/
+01_data_raw/GCMbc_raw_data/*/
 # 02_calculate_deltas/deltas_raw/  # Now tracked with Git LFS
 03_pgw4era5_integration/work/
 03_pgw4era5_integration/output_pgw/
